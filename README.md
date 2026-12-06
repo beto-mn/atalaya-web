@@ -13,7 +13,7 @@ At a high level, `atalaya-web` is one part of a three-repo system:
 ## Contributing
 
 - **Branch:** create it from `master` as `ata-<n>-<word>`, where `<n>` is the Linear issue number and `<word>` is a single word (`a-z0-9`, up to 15 characters). Example: `ata-12-expenses`.
-- **Pull request title:** `<gitmoji> <type>(<scope>): <description> (ATA-<n>)`, following Conventional Commits with a gitmoji prefix. The scope is optional and the gitmoji must match the type. The number must match the branch. Example: `✨ feat(api): add monthly expenses endpoint (ATA-12)`.
+- **Pull request title:** `<gitmoji> <type>(<scope>): <description> (ATA-<n>)`, following Conventional Commits with a gitmoji prefix. The scope is optional and the gitmoji must match the type. For a breaking change, add `!` before the colon; the gitmoji can then be 💥. The number must match the branch. Example: `✨ feat(api): add monthly expenses endpoint (ATA-12)`.
 - **Merge:** use *Create a merge commit* (no squash, no rebase).
 - **Rules:** the project rules (engineering and review) are in [`AGENTS.md`](AGENTS.md).
 
