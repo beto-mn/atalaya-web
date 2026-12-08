@@ -2,7 +2,7 @@
 # Atalaya changes:
 #   - gitmoji ↔ type pairs match the /commit skill table (style = 🎨).
 #   - the title must end with the Linear ID "(ATA-<n>)", and it must match
-#     the ID in the branch name (ata-<n>-<word>).
+#     the ID in the branch name ([<type>/]ata-<n>-<word>).
 #   - breaking changes ("!") may use 💥 instead of the type gitmoji.
 #   - validate only: no auto-fix, so the workflow never edits the PR.
 
@@ -73,8 +73,8 @@ jobs:
           [ "$match" = 1 ] || fail "Gitmoji mismatch for '$TYPE'. Expected: $(expected_emojis "$TYPE" | awk '{print $1}'). You used: $FIRST_WORD"
 
           TITLE_ID=$(printf '%s' "$TITLE" | grep -oE '\(ATA-[0-9]+\)$' | grep -oE '[0-9]+')
-          BRANCH_ID=$(printf '%s' "$BRANCH" | sed -nE 's/^ata-([0-9]+)-[a-z0-9]+$/\1/p')
-          [ -n "$BRANCH_ID" ] || fail "Branch '$BRANCH' does not follow ata-<n>-<word>"
+          BRANCH_ID=$(printf '%s' "$BRANCH" | sed -nE 's/^([a-z]+\/)?ata-([0-9]+)-[a-z0-9]+$/\2/p')
+          [ -n "$BRANCH_ID" ] || fail "Branch '$BRANCH' does not follow [<type>/]ata-<n>-<word>"
           [ "$TITLE_ID" = "$BRANCH_ID" ] || fail "Title says ATA-$TITLE_ID but the branch is ATA-$BRANCH_ID"
 
           echo "✅ PR title is valid: $TITLE"
