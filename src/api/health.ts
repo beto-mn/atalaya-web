@@ -38,6 +38,8 @@ async function readErrorCode(response: Response): Promise<string> {
   return UNKNOWN_ERROR_CODE;
 }
 
+// Checks at runtime the shape of the generated `Health` type (src/api/schema.d.ts). Update it
+// whenever that type changes, or the guard and the type drift apart.
 function isHealth(body: unknown): body is Health {
   return (
     typeof body === "object" &&
