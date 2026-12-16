@@ -7,7 +7,7 @@ Atalaya frontend: personal dashboard for finances, tech radar, and second-brain 
 Atalaya runs locally, on the owner's machine. At a high level, `atalaya-web` is one part of a two-repo system:
 
 - **UI:** a static app built with Vite. The build output is plain files, with no server code.
-- **Serving:** the `web` service of the Docker Compose file in `atalaya-core/deploy/` builds the image from this repo's `Dockerfile`. Its web server serves the static files, forwards `/api/*` to the `api` service and returns `index.html` for any other path. The proxy configuration lives in `atalaya-core/deploy/`, not here. Only `127.0.0.1:9000` is published.
+- **Serving:** a `web` service in the Docker Compose file of `atalaya-core/deploy/` will build the image from this repo's `Dockerfile`. Its web server will serve the static files, forward `/api/*` to the `api` service and return `index.html` for any other path, and only `127.0.0.1:9000` will be published. That deployment configuration, including the proxy, belongs to `atalaya-core/deploy/`, not to this repo, and it does not exist in core yet: it is a contract that core adds later.
 - **Data:** the app consumes the API exposed by `atalaya-core`. The browser only calls its own origin (`/api/...`), so there is no CORS.
 - **Types:** the API types in `src/api/schema.d.ts` are generated from the OpenAPI schema of core and committed, so the build does not need core running.
 
@@ -62,7 +62,7 @@ Run each gate from the repo root. CI runs the same commands (plus the build) and
 docker build -t atalaya-web .
 ```
 
-The image holds the built static files in a minimal nginx image. It has no proxy configuration of its own: the deployment in `atalaya-core/deploy/` supplies it.
+The image holds the built static files in a minimal nginx image. It has no proxy configuration of its own. The Compose file and proxy configuration that will run it are meant to come from `atalaya-core/deploy/`, which core does not provide yet, so today the image only serves the static files.
 
 ## Contributing
 
