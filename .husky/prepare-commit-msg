@@ -1,0 +1,2 @@
+# Local merges become "🔀 merge(<origin>): into <destination>". Skipped on hotfix/ branches.
+scripts/hooks/guard.sh scripts/hooks/format-merge-msg.sh "$1" "${2:-}"

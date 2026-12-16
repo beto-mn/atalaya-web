@@ -1,0 +1,6 @@
+# Full quality gates, tests and secrets on the history. Skipped on hotfix/ branches.
+scripts/hooks/guard.sh npm run lint
+scripts/hooks/guard.sh npm run format
+scripts/hooks/guard.sh npm run typecheck
+scripts/hooks/guard.sh npm test
+scripts/hooks/guard.sh gitleaks git --no-banner --redact

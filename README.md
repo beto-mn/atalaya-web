@@ -16,12 +16,15 @@ The only page for now calls `GET /api/health` and shows whether core is loading,
 ## Requirements
 
 - Node.js 26.15.0 or later, with npm
+- [gitleaks](https://github.com/gitleaks/gitleaks), to scan for secrets (needed by the git hooks)
 
 ## Setup
 
 ```sh
 npm ci
 ```
+
+This also installs the git hooks (see [Git hooks](#git-hooks)).
 
 ## Development
 
@@ -56,6 +59,37 @@ Run each gate from the repo root. CI runs the same commands (plus the build) and
 | Build          | `npm run build`                          |
 | Secrets        | `gitleaks dir . --no-banner --redact`    |
 
+## Git hooks
+
+The hooks check branch names, commit messages and the quality gates before code leaves your machine. They use [Husky](https://typicode.github.io/husky/), a dev dependency that `npm ci` and `npm install` set up through the `prepare` script. There is nothing else to install per clone. The hooks call `npm` and `gitleaks`, so both must be on your `PATH` when git runs.
+
+| Hook                 | What it runs                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `pre-commit`         | Branch name, `npm run lint`, `npm run format`, `npm run typecheck` and gitleaks on the staged changes. |
+| `commit-msg`         | Commit message format and gitmoji.                                                                     |
+| `prepare-commit-msg` | Rewrites the message of a local merge as `🔀 merge(<origin>): into <destination>`.                     |
+| `pre-push`           | `npm run lint`, `npm run format`, `npm run typecheck`, `npm test` and gitleaks on the history.         |
+
+Hooks do not run on `hotfix/` branches. The hook scripts live in [`scripts/hooks/`](scripts/hooks) and the hooks themselves in [`.husky/`](.husky).
+
+### Branch names
+
+`<type>/ata-<n>-<word>`: one of the types `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`, `build`, `perf`, `style` or `hotfix`, the issue number, and a single word of up to 15 characters in `[a-z0-9]`. For example, `feat/ata-12-expenses`. `main` and `master` are not validated.
+
+### Commit messages
+
+`<gitmoji> <type>(<scope>): <subject>`
+
+- The scope is optional and free text. There is no `!` breaking-change marker, and the subject can start with any letter case.
+- The gitmoji is optional in commits. If present, it must match the type.
+- Types and gitmojis: ✨ `feat`, 🐛 `fix`, 🔧 `chore`, 📝 `docs`, ♻️ `refactor`, ✅ `test`, 👷 `ci`, 🏗️ `build`, ⚡️ `perf`, 🎨 `style`, ⏪ `revert`, 🔀 `merge`. Each gitmoji is also accepted without its variation selector.
+
+For example: `✨ feat(api): add monthly expenses endpoint`.
+
+### Pull request titles
+
+The `PR title` workflow applies the same rules to the title, with two additions: the gitmoji is required, and the title ends with the issue ID, `(ATA-<n>)`, equal to the ID in the branch name. For example: `✨ feat(api): add monthly expenses endpoint (ATA-12)`.
+
 ## Docker
 
 ```sh
@@ -66,7 +100,6 @@ The image holds the built static files in a minimal nginx image. It has no proxy
 
 ## Contributing
 
-- **Branch:** create it from `master` as `<type>/ata-<n>-<word>`, where `<type>` is the kind of change (`feat`, `fix`, `chore`...), `<n>` is the Linear issue number and `<word>` is a single word (`a-z0-9`). Example: `feat/ata-12-expenses`.
-- **Pull request title:** `<gitmoji> <type>(<scope>): <description> (ATA-<n>)`, following Conventional Commits with a gitmoji prefix. The scope is optional (lowercase letters, digits and hyphens) and the gitmoji must match the type. For a breaking change, add `!` before the colon; the gitmoji can then be 💥. The number must match the branch. Example: `✨ feat(api): add monthly expenses endpoint (ATA-12)`.
+- **Branch, commits and pull request title:** follow the standard in [Git hooks](#git-hooks).
 - **Merge:** use _Create a merge commit_ (no squash, no rebase).
 - **Rules:** the project rules (engineering and review) are in [`AGENTS.md`](AGENTS.md).

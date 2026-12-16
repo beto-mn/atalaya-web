@@ -1,0 +1,6 @@
+# Branch name, quality gates and secrets on the staged changes. Skipped on hotfix/ branches.
+scripts/hooks/guard.sh scripts/hooks/check-branch-name.sh
+scripts/hooks/guard.sh npm run lint
+scripts/hooks/guard.sh npm run format
+scripts/hooks/guard.sh npm run typecheck
+scripts/hooks/guard.sh gitleaks git --pre-commit --staged --no-banner --redact
