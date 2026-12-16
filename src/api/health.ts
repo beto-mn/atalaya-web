@@ -16,17 +16,37 @@ export class ApiError extends Error {
   }
 }
 
+// Core's error codes are lowercase snake_case (e.g. "not_found"). Anything else is not trusted
+// enough to be shown.
+const ERROR_CODE_PATTERN = /^[a-z0-9_]+$/;
+
+async function readJson(response: Response): Promise<unknown> {
+  return response.json().catch(() => null) as Promise<unknown>;
+}
+
 async function readErrorCode(response: Response): Promise<string> {
-  const body: unknown = await response.json().catch(() => null);
+  const body = await readJson(response);
   if (
     typeof body === "object" &&
     body !== null &&
     "error_code" in body &&
-    typeof body.error_code === "string"
+    typeof body.error_code === "string" &&
+    ERROR_CODE_PATTERN.test(body.error_code)
   ) {
     return body.error_code;
   }
   return UNKNOWN_ERROR_CODE;
+}
+
+function isHealth(body: unknown): body is Health {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    "status" in body &&
+    body.status === "ok" &&
+    "version" in body &&
+    typeof body.version === "string"
+  );
 }
 
 export async function fetchHealth(): Promise<Health> {
@@ -34,5 +54,10 @@ export async function fetchHealth(): Promise<Health> {
   if (!response.ok) {
     throw new ApiError(await readErrorCode(response));
   }
-  return (await response.json()) as Health;
+  const body = await readJson(response);
+  // Fail closed: a 200 that is not core's health body is reported, not shown as ok.
+  if (!isHealth(body)) {
+    throw new ApiError(UNKNOWN_ERROR_CODE);
+  }
+  return body;
 }

@@ -70,6 +70,63 @@ describe("HealthStatus", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Core is not available.");
   });
 
+  it("shows an unknown error code when a 200 body has no version", async () => {
+    stubFetch(() => Promise.resolve(jsonResponse({ status: "ok" }, 200)));
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
+  it("shows an unknown error code when a 200 body does not say ok", async () => {
+    stubFetch(() => Promise.resolve(jsonResponse({ status: "down", version: "0.1.0" }, 200)));
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
+  it("shows an unknown error code when a 200 body has a version that is not a string", async () => {
+    stubFetch(() => Promise.resolve(jsonResponse({ status: "ok", version: 1 }, 200)));
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
+  it("shows an unknown error code when a 200 body is not JSON", async () => {
+    stubFetch(() =>
+      Promise.resolve(
+        new Response("<html>proxy page</html>", {
+          status: 200,
+          headers: { "content-type": "text/html" },
+        }),
+      ),
+    );
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
+  it("shows an unknown error code when the error code is not lowercase snake_case", async () => {
+    stubFetch(() => Promise.resolve(jsonResponse({ error_code: "Bad Code" }, 500)));
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
   it("shows an unknown error code when the error body is not core's", async () => {
     stubFetch(() =>
       Promise.resolve(
