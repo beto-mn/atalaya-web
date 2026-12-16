@@ -1,0 +1,2 @@
+# <gitmoji> <type>(<scope>): <subject>. Skipped on hotfix/ branches.
+scripts/hooks/guard.sh scripts/hooks/check-commit-msg.sh "$1"
