@@ -1,0 +1,110 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "./App";
+import { manualSource, radarItem, radarPage, radarSource, stubCore } from "./radar/testData";
+import { renderWithClient } from "./radar/testRender";
+
+function renderApp() {
+  stubCore({
+    items: () => radarPage([radarItem()], null, 1),
+    sources: () => [manualSource(), radarSource()],
+  });
+  renderWithClient(<App />);
+}
+
+describe("App", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe("the navigation of the modules", () => {
+    it("has Radar de contenido active and the radar view in the content area", async () => {
+      renderApp();
+
+      const radar = screen.getByRole("button", { name: "Radar de contenido" });
+      expect(radar).toHaveAttribute("aria-current", "page");
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Radar de contenido" }),
+      ).toBeInTheDocument();
+    });
+
+    it('shows the other modules as "Pronto", and they cannot be clicked', () => {
+      renderApp();
+
+      for (const name of ["Inicio", "Tech Radar", "Finanzas", "Chat", "Hub"]) {
+        const row = screen.getByRole("button", { name: `${name}, pronto` });
+        expect(row).toBeDisabled();
+        expect(within(row).getByText("Pronto")).toBeInTheDocument();
+      }
+      expect(screen.getAllByText("Pronto")).toHaveLength(5);
+    });
+
+    it("opens and closes the sidebar", async () => {
+      renderApp();
+      const user = userEvent.setup();
+      const sidebar = screen.getByRole("complementary", { name: "Barra lateral" });
+      expect(sidebar).toHaveAttribute("data-open", "true");
+
+      await user.click(screen.getByRole("button", { name: "Cerrar barra lateral" }));
+      expect(sidebar).toHaveAttribute("data-open", "false");
+
+      await user.click(screen.getByRole("button", { name: "Abrir barra lateral" }));
+      expect(sidebar).toHaveAttribute("data-open", "true");
+      expect(screen.getByText("v0.1 · local")).toBeInTheDocument();
+    });
+  });
+
+  describe("the glass bar of the sections", () => {
+    it("has the five sections, with Nuevos selected", async () => {
+      renderApp();
+
+      const bar = await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const tabs = within(bar).getAllByRole("tab");
+      expect(tabs.map((tab) => tab.textContent)).toEqual([
+        expect.stringMatching(/^Nuevos/),
+        expect.stringMatching(/^Ideas/),
+        expect.stringMatching(/^Descartados/),
+        expect.stringMatching(/^Todos/),
+        "Fuentes",
+      ]);
+      expect(within(bar).getByRole("tab", { name: /^Nuevos/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+
+    it("draws the Todos section with the list icon", async () => {
+      renderApp();
+
+      const bar = await screen.findByRole("tablist", { name: "Secciones del radar" });
+
+      expect(
+        within(bar)
+          .getByRole("tab", { name: /^Todos/ })
+          .querySelector("svg"),
+      ).toHaveClass("lucide-list");
+    });
+
+    it("sits in a container that paints the page background, for the tone of the glass", async () => {
+      renderApp();
+
+      const bar = await screen.findByRole("tablist", { name: "Secciones del radar" });
+
+      expect(bar.closest(".bg-bg")).not.toBeNull();
+    });
+
+    it("does not show the manual capture button", async () => {
+      renderApp();
+
+      await screen.findByRole("tablist", { name: "Secciones del radar" });
+
+      expect(screen.queryByText(/Capturar link/)).not.toBeInTheDocument();
+    });
+  });
+});
