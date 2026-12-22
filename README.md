@@ -46,6 +46,16 @@ npm run gen:api
 
 Commit the updated `src/api/schema.d.ts`. It is generated from `http://127.0.0.1:8000/api/openapi.json`; do not edit it by hand.
 
+## UI
+
+The visual system and the shell and radar components are in the repo, but nothing is mounted in the app yet.
+
+- **Tokens.** `src/theme/tokens.css` defines every color as a custom property: the dark values on `:root` and the light ones under `[data-mode="light"]`. Set `data-mode="light"` on `<html>` (or on any element, to change only its subtree) to switch; without it the dark values apply. `src/index.css` exposes them to Tailwind (`bg-surface`, `text-text-muted`, `border-border`, `text-nav-active-icon`, `shadow-glass`...), together with the radius scale (`rounded-sm|md|lg|xl|full`), the font families (`font-sans`, `font-mono`, `font-display`) and the text scale (`text-xs` 11 px to `text-3xl` 32 px). The fonts (IBM Plex Sans and Mono, Michroma) are bundled with the app through `@fontsource` packages.
+- **Components.** `src/shell/` has the sidebar (`SidebarLed`), the glass bar (`GlassBar` and `BarItem`) and the detection of WebGL2 and reduced motion (`capabilities.ts`). `src/radar/` has the radar row (`RadarItem`), `PlatformMark` and `OutlierBox`; the row takes the fields of core's radar item as they come, including the `null` ones a manual capture leaves.
+- **Liquid Glass.** `src/components/liquid-glass/` is the `card` piece of [Liquid Glass](https://liquidglass.onemorethink.dev) (MIT), copied verbatim with `npx shadcn@4.24.1 add https://liquidglass.onemorethink.dev/r/card.json` and kept with its MIT notice. It is third-party code: do not edit it. The CLI strips the header comment (which carries the MIT notice) from three of the four files, so after running it again restore each file from the registry's JSON. It is excluded from ESLint and Prettier, and `tsconfig.vendor.json` type-checks it without `noUncheckedIndexedAccess`, which the copied code does not satisfy (hence `npm run typecheck` runs `tsc -b`, so that project can emit its declarations).
+- **Glass bar.** `GlassBar` draws the WebGL glass (clear glass, a 3 px frost and the `glass-fill` tint: white at 12 % in light mode, none in dark mode) only when WebGL2 is available and the user has not asked for reduced motion. The glass removes the fill, border, shadow and backdrop filter of its host, so the design's edge (`glass-edge`, with the inner `highlight`) and shadow are child elements of the bar. Otherwise the bar is drawn in plain CSS (`glass-fill`, a 3 px backdrop blur and the same edge and shadow), which is also what jsdom and the tests get. The design's refraction and depth are not mapped: the glass keeps its defaults, so check the look by eye. Lists never use WebGL: the radar rows are flat.
+- **Motion.** The sidebar's change of item lasts 240 ms in four steps and cuts straight to the new item under `prefers-reduced-motion`.
+
 ## Quality gates
 
 Run each gate from the repo root. CI runs the same commands (plus the build) and a gitleaks scan on every pull request.
