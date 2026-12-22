@@ -38,7 +38,7 @@ type Guard<Value> = (value: unknown) => value is Value;
 type Shape<Value> = { [Field in keyof Value]-?: Guard<Value[Field]> };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isString(value: unknown): value is string {

@@ -183,6 +183,7 @@ describe("radar API client", () => {
       ["has no total", { items: [], next_cursor: null }],
       ["has a total that is not a number", { items: [], next_cursor: null, total: "0" }],
       ["is a list", []],
+      ["has an item that is a list", { items: [[]], next_cursor: null, total: 1 }],
       ["is null", null],
     ])("rejects a page that %s", async (_name, body) => {
       stubFetch(() => Promise.resolve(jsonResponse(body)));
