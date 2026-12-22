@@ -1,0 +1,161 @@
+import { ApiError, readErrorCode, readJson, UNKNOWN_ERROR_CODE } from "./errors";
+import { closedList } from "./closedList";
+import type { components } from "./schema";
+import {
+  FORMATS,
+  MARKETS,
+  PLATFORMS,
+  serializeFilters,
+  STATES,
+  type RadarFilters,
+} from "../radar/filters";
+
+type Schemas = components["schemas"];
+
+export type RadarItem = Schemas["RadarItem"];
+export type RadarItemPage = Schemas["RadarItemPage"];
+export type RadarItemChanges = Schemas["RadarItemUpdate"];
+export type RadarSource = Schemas["RadarSource"];
+type Metrics = Schemas["Metrics"];
+
+const ORIGINS = closedList<RadarItem["origin"]>()(["auto", "manual"]);
+const PRIORITY_STATUSES = closedList<RadarItem["priority_status"]>()([
+  "ok",
+  "no_performance_data",
+  "pending_judgment",
+]);
+const SOURCE_KINDS = closedList<Schemas["SourceKind"]>()(["rss", "youtube", "trends", "manual"]);
+const SOURCE_PLATFORMS = closedList<Schemas["SourcePlatform"]>()([
+  "web",
+  "youtube",
+  "google_trends",
+]);
+const LAST_STATUSES = closedList<Schemas["LastStatus"]>()(["ok", "error", "never"]);
+
+// Runtime guards of the generated types. `Shape` asks for one guard per field of the type, so
+// the compiler fails when core adds, removes or changes a field and the guard is not updated.
+type Guard<Value> = (value: unknown) => value is Value;
+type Shape<Value> = { [Field in keyof Value]-?: Guard<Value[Field]> };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function nullable<Value>(guard: Guard<Value>): Guard<Value | null> {
+  return (value): value is Value | null => value === null || guard(value);
+}
+
+function oneOf<Value extends string>(list: readonly Value[]): Guard<Value> {
+  return (value): value is Value => list.some((candidate) => candidate === value);
+}
+
+function arrayOf<Value>(guard: Guard<Value>): Guard<Value[]> {
+  return (value): value is Value[] => Array.isArray(value) && value.every(guard);
+}
+
+function hasShape<Value>(shape: Shape<Value>): Guard<Value> {
+  const fields = Object.keys(shape) as (keyof Value & string)[];
+  return (value): value is Value =>
+    isRecord(value) && fields.every((field) => shape[field](value[field]));
+}
+
+const isMetrics = hasShape<Metrics>({
+  views: nullable(isNumber),
+  likes: nullable(isNumber),
+  comments: nullable(isNumber),
+  read_at: nullable(isString),
+});
+
+const isRadarItem = hasShape<RadarItem>({
+  id: isString,
+  source_id: isString,
+  platform: oneOf(PLATFORMS),
+  market: nullable(oneOf(MARKETS)),
+  account: nullable(isString),
+  url: isString,
+  title: nullable(isString),
+  excerpt: nullable(isString),
+  format: nullable(oneOf(FORMATS)),
+  approx_traffic: nullable(isString),
+  duration_s: nullable(isNumber),
+  language: nullable(isString),
+  published_at: nullable(isString),
+  captured_at: isString,
+  metrics: isMetrics,
+  outlier_ratio: nullable(isNumber),
+  priority_score: nullable(isNumber),
+  priority_status: oneOf(PRIORITY_STATUSES),
+  priority_reason: nullable(isString),
+  relevance: nullable(isNumber),
+  pillar: nullable(isString),
+  origin: oneOf(ORIGINS),
+  note: nullable(isString),
+  state: oneOf(STATES),
+});
+
+const isRadarItemPage = hasShape<RadarItemPage>({
+  items: arrayOf(isRadarItem),
+  next_cursor: nullable(isString),
+  total: isNumber,
+});
+
+const isRadarSources = arrayOf(
+  hasShape<RadarSource>({
+    id: isString,
+    name: isString,
+    kind: oneOf(SOURCE_KINDS),
+    market: nullable(oneOf(MARKETS)),
+    platform: nullable(oneOf(SOURCE_PLATFORMS)),
+    account: nullable(isString),
+    last_run_at: nullable(isString),
+    last_status: oneOf(LAST_STATUSES),
+    error_code: nullable(isString),
+  }),
+);
+
+async function request<Body>(guard: Guard<Body>, ...args: Parameters<typeof fetch>): Promise<Body> {
+  const response = await fetch(...args);
+  if (!response.ok) {
+    throw new ApiError(await readErrorCode(response));
+  }
+  const body = await readJson(response);
+  // Fail closed: a 200 that is not the body core sends is reported, never shown.
+  if (!guard(body)) {
+    throw new ApiError(UNKNOWN_ERROR_CODE);
+  }
+  return body;
+}
+
+// `cursor` is the `next_cursor` of the previous page, or null for the first one.
+export function fetchRadarItems(
+  filters: RadarFilters,
+  cursor: string | null,
+): Promise<RadarItemPage> {
+  const params = serializeFilters(filters);
+  if (cursor !== null) {
+    params.set("cursor", cursor);
+  }
+  const query = params.size > 0 ? `?${params.toString()}` : "";
+  return request(isRadarItemPage, `/api/radar/items${query}`);
+}
+
+export function updateRadarItem(id: string, changes: RadarItemChanges): Promise<RadarItem> {
+  return request(isRadarItem, `/api/radar/items/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(changes),
+  });
+}
+
+// Answers 503 with `sources_missing` or `sources_invalid` when core cannot read its sources file.
+export function fetchRadarSources(): Promise<RadarSource[]> {
+  return request(isRadarSources, "/api/radar/sources");
+}
