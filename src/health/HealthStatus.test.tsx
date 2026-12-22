@@ -43,7 +43,7 @@ describe("HealthStatus", () => {
 
   it("shows the ok state with the version from core", async () => {
     const fetchMock = stubFetch(() =>
-      Promise.resolve(jsonResponse({ status: "ok", version: "0.1.0" }, 200)),
+      Promise.resolve(jsonResponse({ status: "ok", version: "0.1.0", database: "ok" }, 200)),
     );
 
     renderHealthStatus();
@@ -71,7 +71,7 @@ describe("HealthStatus", () => {
   });
 
   it("shows an unknown error code when a 200 body has no version", async () => {
-    stubFetch(() => Promise.resolve(jsonResponse({ status: "ok" }, 200)));
+    stubFetch(() => Promise.resolve(jsonResponse({ status: "ok", database: "ok" }, 200)));
 
     renderHealthStatus();
 
@@ -81,7 +81,9 @@ describe("HealthStatus", () => {
   });
 
   it("shows an unknown error code when a 200 body does not say ok", async () => {
-    stubFetch(() => Promise.resolve(jsonResponse({ status: "down", version: "0.1.0" }, 200)));
+    stubFetch(() =>
+      Promise.resolve(jsonResponse({ status: "down", version: "0.1.0", database: "ok" }, 200)),
+    );
 
     renderHealthStatus();
 
@@ -91,7 +93,31 @@ describe("HealthStatus", () => {
   });
 
   it("shows an unknown error code when a 200 body has a version that is not a string", async () => {
-    stubFetch(() => Promise.resolve(jsonResponse({ status: "ok", version: 1 }, 200)));
+    stubFetch(() =>
+      Promise.resolve(jsonResponse({ status: "ok", version: 1, database: "ok" }, 200)),
+    );
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
+  it("shows an unknown error code when a 200 body has no database", async () => {
+    stubFetch(() => Promise.resolve(jsonResponse({ status: "ok", version: "0.1.0" }, 200)));
+
+    renderHealthStatus();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Core is not available (unknown_error)",
+    );
+  });
+
+  it("shows an unknown error code when a 200 body has a database state that core does not send", async () => {
+    stubFetch(() =>
+      Promise.resolve(jsonResponse({ status: "ok", version: "0.1.0", database: "degraded" }, 200)),
+    );
 
     renderHealthStatus();
 
