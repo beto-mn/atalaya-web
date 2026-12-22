@@ -5,9 +5,9 @@ import {
   FORMATS,
   MARKETS,
   PLATFORMS,
-  serializeFilters,
+  serializeRequest,
   STATES,
-  type RadarFilters,
+  type RadarRequest,
 } from "../radar/filters";
 
 type Schemas = components["schemas"];
@@ -136,10 +136,10 @@ async function request<Body>(guard: Guard<Body>, ...args: Parameters<typeof fetc
 
 // `cursor` is the `next_cursor` of the previous page, or null for the first one.
 export function fetchRadarItems(
-  filters: RadarFilters,
+  criteria: RadarRequest,
   cursor: string | null,
 ): Promise<RadarItemPage> {
-  const params = serializeFilters(filters);
+  const params = serializeRequest(criteria);
   if (cursor !== null) {
     params.set("cursor", cursor);
   }

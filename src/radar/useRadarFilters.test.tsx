@@ -8,18 +8,33 @@ describe("useRadarFilters", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("starts in the recent order with no filters when the URL has none", () => {
+  it("starts in Nuevos, the last 7 days and the recent order when the URL has none", () => {
     const { result } = renderHook(() => useRadarFilters());
 
-    expect(result.current[0]).toEqual({ hitsOnly: false, sort: "recent" });
+    expect(result.current[0]).toEqual({
+      section: "new",
+      datePreset: "7d",
+      hitsOnly: false,
+      sort: "recent",
+    });
   });
 
   it("reads the filters from the URL", () => {
-    window.history.replaceState(null, "", "/?market=us&sort=hits&hits_only=true");
+    window.history.replaceState(
+      null,
+      "",
+      "/?seccion=todos&market=us&fecha=todo&sort=hits&hits_only=true",
+    );
 
     const { result } = renderHook(() => useRadarFilters());
 
-    expect(result.current[0]).toEqual({ market: "us", hitsOnly: true, sort: "hits" });
+    expect(result.current[0]).toEqual({
+      section: "all",
+      market: "us",
+      datePreset: "all",
+      hitsOnly: true,
+      sort: "hits",
+    });
   });
 
   it("writes the filters to the URL without adding a history entry", () => {
@@ -28,31 +43,45 @@ describe("useRadarFilters", () => {
     const { result } = renderHook(() => useRadarFilters());
 
     act(() => {
-      result.current[1]({ platform: "youtube", state: "idea", hitsOnly: false, sort: "hits" });
+      result.current[1]({
+        section: "ideas",
+        platform: "youtube",
+        datePreset: "30d",
+        hitsOnly: false,
+        sort: "hits",
+      });
     });
 
-    expect(window.location.search).toBe("?tab=new&platform=youtube&state=idea&sort=hits");
+    expect(window.location.search).toBe(
+      "?tab=new&seccion=ideas&platform=youtube&fecha=30d&sort=hits",
+    );
     expect(window.location.pathname).toBe("/radar");
     expect(window.location.hash).toBe("#top");
     expect(window.history.length).toBe(entries);
     expect(result.current[0]).toEqual({
+      section: "ideas",
       platform: "youtube",
-      state: "idea",
+      datePreset: "30d",
       hitsOnly: false,
       sort: "hits",
     });
   });
 
   it("leaves the filters out of the URL when they go back to the defaults", () => {
-    window.history.replaceState(null, "", "/?market=mx&sort=hits");
+    window.history.replaceState(null, "", "/?market=mx&sort=hits&seccion=ideas&fecha=todo");
     const { result } = renderHook(() => useRadarFilters());
 
     act(() => {
-      result.current[1]({ hitsOnly: false, sort: "recent" });
+      result.current[1]({ section: "new", datePreset: "7d", hitsOnly: false, sort: "recent" });
     });
 
     expect(window.location.search).toBe("");
-    expect(result.current[0]).toEqual({ hitsOnly: false, sort: "recent" });
+    expect(result.current[0]).toEqual({
+      section: "new",
+      datePreset: "7d",
+      hitsOnly: false,
+      sort: "recent",
+    });
   });
 
   it("updates every component that reads the filters", () => {
@@ -60,7 +89,13 @@ describe("useRadarFilters", () => {
     const second = renderHook(() => useRadarFilters());
 
     act(() => {
-      first.result.current[1]({ market: "cn", hitsOnly: false, sort: "recent" });
+      first.result.current[1]({
+        section: "new",
+        market: "cn",
+        datePreset: "7d",
+        hitsOnly: false,
+        sort: "recent",
+      });
     });
 
     expect(second.result.current[0].market).toBe("cn");
@@ -70,13 +105,14 @@ describe("useRadarFilters", () => {
     const { result } = renderHook(() => useRadarFilters());
 
     act(() => {
-      window.history.replaceState(null, "", "/?format=short&state=discarded");
+      window.history.replaceState(null, "", "/?format=short&seccion=descartados");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
 
     expect(result.current[0]).toEqual({
+      section: "discarded",
       format: "short",
-      state: "discarded",
+      datePreset: "7d",
       hitsOnly: false,
       sort: "recent",
     });

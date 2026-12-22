@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "../api/errors";
-import type { RadarFilters } from "./filters";
+import { queryOf, type RadarFilters, type RadarQuery } from "./filters";
 import {
   jsonResponse,
   NEXT_CURSOR,
@@ -14,12 +14,14 @@ import {
   radarSource,
   stubFetch,
 } from "./testData";
+import { useRadarCounts } from "./useRadarCounts";
 import { useRadarItems } from "./useRadarItems";
 import { useRadarSources } from "./useRadarSources";
 import { useUpdateRadarItem } from "./useUpdateRadarItem";
 
-const NO_FILTERS: RadarFilters = { hitsOnly: false, sort: "recent" };
-const MEXICO: RadarFilters = { market: "mx", hitsOnly: false, sort: "recent" };
+// `all` sends no `since`, so the requests of these tests have no date in them.
+const NO_FILTERS: RadarQuery = { datePreset: "all", hitsOnly: false, sort: "recent" };
+const MEXICO: RadarQuery = { ...NO_FILTERS, market: "mx" };
 const PAGE_SIZE = 50;
 
 // One QueryClient for the whole hook, so a mutation and the lists it changes share a cache.
@@ -163,6 +165,110 @@ describe("useRadarItems", () => {
       expect(result.current.isError).toBe(true);
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useRadarItems with a date preset", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const LAST_WEEK: RadarQuery = { datePreset: "7d", hitsOnly: false, sort: "recent" };
+
+  it("asks for the since that the clock gives, and a newer one on the next request", async () => {
+    let now = new Date("2026-12-22T15:30:00.000Z");
+    const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(radarPage([], null, 0))));
+    const { result } = renderWithClient(() => useRadarItems(LAST_WEEK, () => now));
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+
+    now = new Date("2026-12-22T16:30:00.000Z");
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `/api/radar/items?since=${encodeURIComponent("2026-12-15T15:30:00.000Z")}`,
+      `/api/radar/items?since=${encodeURIComponent("2026-12-15T16:30:00.000Z")}`,
+    ]);
+  });
+});
+
+describe("useRadarCounts", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const FILTERS: RadarFilters = {
+    section: "new",
+    market: "mx",
+    datePreset: "all",
+    hitsOnly: false,
+    sort: "hits",
+  };
+  const TOTALS: Record<string, number> = { unreviewed: 138, idea: 12, discarded: 92 };
+  const clock = () => new Date("2026-12-22T15:30:00.000Z");
+
+  it("takes the total of one request per section, under the filters", async () => {
+    const fetchMock = stubFetch((url) => {
+      const state = new URL(url, "http://localhost").searchParams.get("state");
+      return Promise.resolve(jsonResponse(radarPage([], null, TOTALS[state ?? ""] ?? 242)));
+    });
+
+    const { result } = renderWithClient(() => useRadarCounts(FILTERS, clock));
+
+    expect(result.current).toEqual({
+      new: "pending",
+      ideas: "pending",
+      discarded: "pending",
+      all: "pending",
+    });
+    await waitFor(() => {
+      expect(result.current).toEqual({ new: 138, ideas: 12, discarded: 92, all: 242 });
+    });
+    // The order does not change a total, so every request has the default one.
+    expect(fetchMock.mock.calls.map(([url]) => url).toSorted()).toEqual([
+      "/api/radar/items?market=mx",
+      "/api/radar/items?market=mx&state=discarded",
+      "/api/radar/items?market=mx&state=idea",
+      "/api/radar/items?market=mx&state=unreviewed",
+    ]);
+  });
+
+  it("marks the count of a failed request as failed and keeps the others", async () => {
+    stubFetch((url) =>
+      Promise.resolve(
+        url.includes("state=idea")
+          ? jsonResponse({ error_code: "internal_error" }, 500)
+          : jsonResponse(radarPage([], null, 5)),
+      ),
+    );
+
+    const { result } = renderWithClient(() => useRadarCounts(FILTERS, clock));
+
+    await waitFor(() => {
+      expect(result.current.new).toBe(5);
+    });
+    expect(result.current).toEqual({ new: 5, ideas: "failed", discarded: 5, all: 5 });
+  });
+
+  it("shares the request with the list of the active section when the order is the same", async () => {
+    const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(radarPage([], null, 3))));
+    const recent: RadarFilters = { ...FILTERS, sort: "recent" };
+
+    const { result } = renderWithClient(() => ({
+      counts: useRadarCounts(recent, clock),
+      list: useRadarItems(queryOf(recent, "new"), clock),
+    }));
+
+    await waitFor(() => {
+      expect(result.current.counts.all).toBe(3);
+    });
+    await waitFor(() => {
+      expect(result.current.list.isSuccess).toBe(true);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });
 

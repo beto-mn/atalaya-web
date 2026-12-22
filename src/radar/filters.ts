@@ -38,7 +38,51 @@ export type RadarSort = (typeof SORTS)[number];
 // What core does when `sort` is left out, so it is neither sent nor written in the URL.
 export const DEFAULT_SORT = "recent" satisfies RadarSort;
 
+// The sections of the glass bar. `new`, `ideas`, `discarded` and `all` list items; `sources`
+// shows the capture status of the sources and does not ask for items.
+export const SECTIONS = ["new", "ideas", "discarded", "all", "sources"] as const;
+export type Section = (typeof SECTIONS)[number];
+export type ListSection = Exclude<Section, "sources">;
+
+// The state each list section asks core for; `all` asks for no state.
+export const SECTION_STATES: Record<ListSection, ItemState | undefined> = {
+  new: "unreviewed",
+  ideas: "idea",
+  discarded: "discarded",
+  all: undefined,
+};
+
+// How far back the date filter looks. `all` sends no `since`.
+export const DATE_PRESETS = ["24h", "7d", "30d", "all"] as const;
+export type DatePreset = (typeof DATE_PRESETS)[number];
+export const DEFAULT_DATE_PRESET = "7d" satisfies DatePreset;
+
+const HOUR_MS = 60 * 60 * 1000;
+const DATE_SPANS_MS: Record<Exclude<DatePreset, "all">, number> = {
+  "24h": 24 * HOUR_MS,
+  "7d": 7 * 24 * HOUR_MS,
+  "30d": 30 * 24 * HOUR_MS,
+};
+
+// The view's filters, as the URL holds them. The date is a preset, not a date: a shared URL
+// keeps meaning "the last 7 days" whenever it is opened.
 export interface RadarFilters {
+  section: Section;
+  market?: Market;
+  platform?: Platform;
+  account?: string;
+  format?: ItemFormat;
+  datePreset: DatePreset;
+  hitsOnly: boolean;
+  sort: RadarSort;
+}
+
+// One list of items: the filters of the view and the state its section asks for. It is the key
+// of the list in the cache, so it has no clock in it.
+export type RadarQuery = Omit<RadarFilters, "section"> & { state?: ItemState };
+
+// What `GET /api/radar/items` takes, with the names of its query string.
+export interface RadarRequest {
   market?: Market;
   platform?: Platform;
   account?: string;
@@ -50,39 +94,63 @@ export interface RadarFilters {
   sort: RadarSort;
 }
 
-// The names are the ones of the query string of `GET /api/radar/items`.
-const FILTER_PARAMS = [
+const TRUE = "true";
+
+// The names of the URL of the view. Spanish for the ones the user can read; the filters keep
+// the names of core's query string.
+const URL_PARAMS = [
+  "seccion",
   "market",
   "platform",
   "account",
   "format",
-  "state",
-  "since",
+  "fecha",
   "hits_only",
   "sort",
 ] as const;
 
-const TRUE = "true";
+// A section or a date preset as the URL writes it. A value left out is the default.
+const SECTION_URL_VALUES: Record<Section, string | undefined> = {
+  new: undefined,
+  ideas: "ideas",
+  discarded: "descartados",
+  all: "todos",
+  sources: "fuentes",
+};
+const DATE_URL_VALUES: Record<DatePreset, string | undefined> = {
+  "24h": "24h",
+  "7d": undefined,
+  "30d": "30d",
+  all: "todo",
+};
 
-// A date, a time and an offset (`Z` or `+hh:mm`). A date without a zone is ambiguous and core
-// rejects it.
-const ISO_DATE_WITH_ZONE =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
-
-function pick<Value extends string>(
-  params: URLSearchParams,
-  name: (typeof FILTER_PARAMS)[number],
+// The value of the list that `value` is, or `undefined` when it is none of them.
+export function oneOf<Value extends string>(
   list: readonly Value[],
+  value: string | null,
 ): Value | undefined {
-  const value = params.get(name);
   return list.find((candidate) => candidate === value);
 }
 
-function parseSince(value: string | null): string | undefined {
-  if (value === null || !ISO_DATE_WITH_ZONE.test(value) || Number.isNaN(Date.parse(value))) {
-    return undefined;
-  }
-  return value;
+function pick<Value extends string>(
+  params: URLSearchParams,
+  name: (typeof URL_PARAMS)[number],
+  list: readonly Value[],
+): Value | undefined {
+  return oneOf(list, params.get(name));
+}
+
+function fromUrlValue<Value extends string>(
+  params: URLSearchParams,
+  name: (typeof URL_PARAMS)[number],
+  urlValues: Record<Value, string | undefined>,
+  fallback: Value,
+): Value {
+  const value = params.get(name);
+  const found = (Object.keys(urlValues) as Value[]).find(
+    (candidate) => urlValues[candidate] !== undefined && urlValues[candidate] === value,
+  );
+  return found ?? fallback;
 }
 
 // A value that is missing, empty or not valid is ignored, so a hand-edited or stale URL gives
@@ -90,12 +158,12 @@ function parseSince(value: string | null): string | undefined {
 export function parseFilters(params: URLSearchParams): RadarFilters {
   const account = params.get("account");
   return {
+    section: fromUrlValue(params, "seccion", SECTION_URL_VALUES, "new"),
     market: pick(params, "market", MARKETS),
     platform: pick(params, "platform", PLATFORMS),
     account: account === null || account === "" ? undefined : account,
     format: pick(params, "format", FORMATS),
-    state: pick(params, "state", STATES),
-    since: parseSince(params.get("since")),
+    datePreset: fromUrlValue(params, "fecha", DATE_URL_VALUES, DEFAULT_DATE_PRESET),
     hitsOnly: params.get("hits_only") === TRUE,
     sort: pick(params, "sort", SORTS) ?? DEFAULT_SORT,
   };
@@ -108,18 +176,110 @@ export function serializeFilters(
   base: URLSearchParams = new URLSearchParams(),
 ): URLSearchParams {
   const params = new URLSearchParams(base);
-  const values: Record<(typeof FILTER_PARAMS)[number], string | undefined> = {
+  const values: Record<(typeof URL_PARAMS)[number], string | undefined> = {
+    seccion: SECTION_URL_VALUES[filters.section],
     market: filters.market,
     platform: filters.platform,
     account: filters.account,
     format: filters.format,
-    state: filters.state,
-    since: filters.since,
+    fecha: DATE_URL_VALUES[filters.datePreset],
     hits_only: filters.hitsOnly ? TRUE : undefined,
     sort: filters.sort === DEFAULT_SORT ? undefined : filters.sort,
   };
-  for (const name of FILTER_PARAMS) {
+  for (const name of URL_PARAMS) {
     params.delete(name);
+    const value = values[name];
+    if (value !== undefined && value !== "") {
+      params.set(name, value);
+    }
+  }
+  return params;
+}
+
+// "Limpiar filtros": every filter and the date go back to their defaults. The section and the
+// order are not filters, so they stay.
+export function clearFilters({ section, sort }: RadarFilters): RadarFilters {
+  return { section, datePreset: DEFAULT_DATE_PRESET, hitsOnly: false, sort };
+}
+
+// Whether any filter is on. The default date is not one: the view opens with it.
+export function hasActiveFilters(filters: RadarFilters): boolean {
+  return (
+    filters.market !== undefined ||
+    filters.platform !== undefined ||
+    filters.account !== undefined ||
+    filters.format !== undefined ||
+    filters.datePreset !== DEFAULT_DATE_PRESET ||
+    filters.hitsOnly
+  );
+}
+
+// The list of a section under the filters of the view. `sort` can be left to the caller: the
+// total of a list does not depend on it.
+export function queryOf(
+  filters: RadarFilters,
+  section: ListSection,
+  sort: RadarSort = filters.sort,
+): RadarQuery {
+  return {
+    market: filters.market,
+    platform: filters.platform,
+    account: filters.account,
+    format: filters.format,
+    state: SECTION_STATES[section],
+    datePreset: filters.datePreset,
+    hitsOnly: filters.hitsOnly,
+    sort,
+  };
+}
+
+// `since` is the instant the clock gives minus the span of the preset, so it is computed when
+// the request is made. UTC with a `Z`, which core takes.
+export function sinceOf(preset: DatePreset, now: Date): string | undefined {
+  return preset === "all"
+    ? undefined
+    : new Date(now.getTime() - DATE_SPANS_MS[preset]).toISOString();
+}
+
+export function requestOf(query: RadarQuery, now: Date): RadarRequest {
+  return {
+    market: query.market,
+    platform: query.platform,
+    account: query.account,
+    format: query.format,
+    state: query.state,
+    since: sinceOf(query.datePreset, now),
+    hitsOnly: query.hitsOnly,
+    sort: query.sort,
+  };
+}
+
+// The names are the ones of the query string of `GET /api/radar/items`.
+const REQUEST_PARAMS = [
+  "market",
+  "platform",
+  "account",
+  "format",
+  "state",
+  "since",
+  "hits_only",
+  "sort",
+] as const;
+
+// A parameter that has its default (no `hits_only`, the recent order) is left out.
+export function serializeRequest(request: RadarRequest): URLSearchParams {
+  const params = new URLSearchParams();
+  const values: Record<(typeof REQUEST_PARAMS)[number], string | undefined> = {
+    market: request.market,
+    platform: request.platform,
+    account: request.account,
+    format: request.format,
+    state: request.state,
+    since: request.since,
+    hits_only: request.hitsOnly ? TRUE : undefined,
+    sort: request.sort === DEFAULT_SORT ? undefined : request.sort,
+  };
+  for (const name of REQUEST_PARAMS) {
     const value = values[name];
     if (value !== undefined && value !== "") {
       params.set(name, value);
