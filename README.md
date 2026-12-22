@@ -13,6 +13,11 @@ Atalaya runs locally, on the owner's machine. At a high level, `atalaya-web` is 
 
 The only page for now calls `GET /api/health` and shows whether core is loading, ok (with its version) or failing.
 
+The data layer of the content radar is in place but not mounted in the app yet, so nothing in the page changes:
+
+- `src/api/radar.ts`: the client of `GET /api/radar/items`, `PATCH /api/radar/items/{id}` and `GET /api/radar/sources`. It checks the shape of every response at runtime and reports core's `{"error_code": ...}` as an `ApiError`.
+- `src/radar/`: TanStack Query hooks (items by cursor, sources, and an optimistic update of an item's state and note) and the filters and order of the view. The filters live in the URL query string (`market`, `platform`, `account`, `format`, `state`, `since`, `hits_only`, `sort`), read and written with the browser's history API and no router.
+
 ## Requirements
 
 - Node.js 26.15.0 or later, with npm
@@ -45,6 +50,8 @@ npm run gen:api
 ```
 
 Commit the updated `src/api/schema.d.ts`. It is generated from `http://127.0.0.1:8000/api/openapi.json`; do not edit it by hand.
+
+The lists of allowed values that the code needs at runtime (for example the markets and platforms of the radar) are declared against these types, so the type check fails when a regenerated type and its list differ.
 
 ## Quality gates
 
