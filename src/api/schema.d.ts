@@ -46,7 +46,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get One Item */
+        get: operations["get_one_item_api_radar_items__item_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -65,6 +66,23 @@ export interface paths {
         };
         /** Get Sources */
         get: operations["get_sources_api_radar_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/radar/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Summary */
+        get: operations["get_summary_api_radar_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -92,6 +110,17 @@ export interface components {
             /** Error Code */
             error_code: string;
         };
+        /** FailingSource */
+        FailingSource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Error Code */
+            error_code: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+        };
         /** Health */
         Health: {
             /**
@@ -113,6 +142,15 @@ export interface components {
         ItemState: "unreviewed" | "idea" | "discarded";
         /** @enum {string} */
         LastStatus: "ok" | "error" | "never";
+        /** LatestIdea */
+        LatestIdea: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string | null;
+            /** Note */
+            note: string | null;
+        };
         /** ManualCapture */
         ManualCapture: {
             /** Url */
@@ -228,6 +266,18 @@ export interface components {
             /** Error Code */
             error_code: string | null;
         };
+        /** RadarSummary */
+        RadarSummary: {
+            counts: components["schemas"]["StateCounts"];
+            /** Unreviewed Today */
+            unreviewed_today: number;
+            /** Hits Last 7 Days */
+            hits_last_7_days: number;
+            latest_idea: components["schemas"]["LatestIdea"] | null;
+            /** Top Hits */
+            top_hits: components["schemas"]["RadarItem"][];
+            sources: components["schemas"]["SourcesSummary"];
+        };
         /** @enum {string} */
         Sort: "recent" | "hits" | "priority";
         /**
@@ -237,6 +287,21 @@ export interface components {
         SourceKind: "rss" | "youtube" | "trends" | "manual";
         /** @enum {string} */
         SourcePlatform: "web" | "youtube" | "google_trends";
+        /**
+         * SourcesSummary
+         * @description `status` is `ok` unless the sources file cannot be used; then `failing` is empty.
+         */
+        SourcesSummary: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "sources_missing" | "sources_invalid";
+            /** Error Count */
+            error_count: number;
+            /** Failing */
+            failing: components["schemas"]["FailingSource"][];
+        };
         /** SourcesUnavailable */
         SourcesUnavailable: {
             /**
@@ -244,6 +309,15 @@ export interface components {
              * @enum {string}
              */
             error_code: "sources_missing" | "sources_invalid";
+        };
+        /** StateCounts */
+        StateCounts: {
+            /** Unreviewed */
+            unreviewed: number;
+            /** Idea */
+            idea: number;
+            /** Discarded */
+            discarded: number;
         };
         /** Format: date-time */
         UtcDatetime: string;
@@ -357,6 +431,46 @@ export interface operations {
             };
         };
     };
+    get_one_item_api_radar_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarItem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     patch_item_api_radar_items__item_id__patch: {
         parameters: {
             query?: never;
@@ -426,6 +540,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourcesUnavailable"];
+                };
+            };
+        };
+    };
+    get_summary_api_radar_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarSummary"];
                 };
             };
         };
