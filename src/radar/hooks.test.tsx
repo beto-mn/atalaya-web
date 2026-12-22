@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useIsMutating } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -222,23 +222,36 @@ describe("useUpdateRadarItem", () => {
   // Core answers the lists right away. A PATCH stays open until the test answers it, so the
   // test can look at the cache while the request is in flight.
   function stubCore(extraLists: Record<string, unknown> = {}) {
-    const pendingPatches: ((response: Response) => void)[] = [];
+    const pendingPatches: { request: string; resolve: (response: Response) => void }[] = [];
     const fetchMock = stubFetch((url, init) => {
       if (init?.method === "PATCH") {
         return new Promise<Response>((resolve) => {
-          pendingPatches.push(resolve);
+          const body = typeof init.body === "string" ? init.body : "";
+          pendingPatches.push({ request: `${url} ${body}`, resolve });
         });
       }
       const body = { ...lists, ...extraLists }[url];
       return Promise.resolve(body === undefined ? jsonResponse({}, 500) : jsonResponse(body));
     });
-    async function answerPatch(response: Response) {
+    // Answers the open PATCH whose url or body contains `part` (an item id or a sent state), or
+    // the first open one when no part is given.
+    async function answerPatch(response: Response, part?: string) {
+      const isWanted = (patch: { request: string }) =>
+        part === undefined || patch.request.includes(part);
       await waitFor(() => {
-        expect(pendingPatches).toHaveLength(1);
+        expect(pendingPatches.some(isWanted)).toBe(true);
       });
-      pendingPatches.shift()?.(response);
+      const [patch] = pendingPatches.splice(pendingPatches.findIndex(isWanted), 1);
+      patch?.resolve(response);
     }
-    return { fetchMock, answerPatch };
+    // Answers the PATCH that was opened last.
+    async function answerNewestPatch(response: Response) {
+      await waitFor(() => {
+        expect(pendingPatches.length).toBeGreaterThan(0);
+      });
+      pendingPatches.pop()?.resolve(response);
+    }
+    return { fetchMock, answerPatch, answerNewestPatch };
   }
 
   // The list with no filters and the one of Mexico, both mounted, plus the mutation. The fields
@@ -249,7 +262,9 @@ describe("useUpdateRadarItem", () => {
       const all = useRadarItems(NO_FILTERS);
       const mexico = useRadarItems(MEXICO);
       const update = useUpdateRadarItem();
+      const mutating = useIsMutating();
       return {
+        mutating,
         all: { data: all.data, isSuccess: all.isSuccess, fetchNextPage: all.fetchNextPage },
         mexico: { data: mexico.data, isSuccess: mexico.isSuccess },
         update: {
@@ -363,6 +378,178 @@ describe("useUpdateRadarItem", () => {
     expect(result.current.all.data?.items[1]?.note).toBeNull();
     expect((result.current.update.error as ApiError).errorCode).toBe("internal_error");
     expect(listFetches(fetchMock)).toHaveLength(listRequests);
+  });
+
+  it.each(["before", "after"])(
+    "keeps the edit of another item when an edit fails %s the other one succeeds",
+    async (when) => {
+      const { answerPatch, result } = await renderLoadedRadar();
+      const failing = itemNumber(1);
+      const succeeding = target;
+      const states = () => result.current.all.data?.items.map((item) => item.state);
+
+      act(() => {
+        result.current.update.mutate({ id: failing.id, changes: { state: "idea" } });
+        result.current.update.mutate({ id: succeeding.id, changes: { state: "discarded" } });
+      });
+      await waitFor(() => {
+        expect(states()).toEqual(["idea", "discarded", "unreviewed"]);
+      });
+
+      const fail = () =>
+        answerPatch(jsonResponse({ error_code: "internal_error" }, 500), failing.id);
+      const succeed = () =>
+        answerPatch(jsonResponse({ ...succeeding, state: "discarded" }), succeeding.id);
+      await act(async () => {
+        if (when === "before") {
+          await fail();
+          await succeed();
+        } else {
+          await succeed();
+          await fail();
+        }
+      });
+
+      await waitFor(() => {
+        expect(states()).toEqual(["unreviewed", "discarded", "unreviewed"]);
+      });
+      expect(result.current.mexico.data?.items[0]?.state).toBe("discarded");
+    },
+  );
+
+  it("keeps what core returned for the second edit of an item when the first edit fails later", async () => {
+    const { answerPatch, result } = await renderLoadedRadar();
+    const savedByCore = { ...target, state: "discarded" as const, note: "Saved by core." };
+
+    act(() => {
+      result.current.update.mutate({ id: target.id, changes: { state: "idea" } });
+      result.current.update.mutate({ id: target.id, changes: { state: "discarded" } });
+    });
+    await waitFor(() => {
+      expect(result.current.all.data?.items[1]?.state).toBe("discarded");
+    });
+
+    await act(async () => {
+      await answerPatch(jsonResponse(savedByCore), '"discarded"');
+    });
+    await waitFor(() => {
+      expect(result.current.all.data?.items[1]).toEqual(savedByCore);
+    });
+    await act(async () => {
+      await answerPatch(jsonResponse({ error_code: "internal_error" }, 500), '"idea"');
+    });
+    // The hook reports only its last mutation, which succeeded: wait for every mutation to end.
+    await waitFor(() => {
+      expect(result.current.mutating).toBe(0);
+    });
+
+    expect(result.current.all.data?.items[1]).toEqual(savedByCore);
+    expect(result.current.mexico.data?.items[0]).toEqual(savedByCore);
+  });
+
+  it("keeps what core returned for the second edit of an item when both edits have the same values", async () => {
+    const { answerNewestPatch, answerPatch, fetchMock, result } = await renderLoadedRadar();
+    const savedByCore = { ...target, state: "idea" as const, note: "Saved by core." };
+
+    act(() => {
+      result.current.update.mutate({ id: target.id, changes: { state: "idea" } });
+      result.current.update.mutate({ id: target.id, changes: { state: "idea" } });
+    });
+    await waitFor(() => {
+      expect(result.current.all.data?.items[1]?.state).toBe("idea");
+    });
+
+    // Both requests are the same: the second one is answered first, then the first one fails.
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(2);
+    });
+    await act(async () => {
+      await answerNewestPatch(jsonResponse(savedByCore));
+      await answerPatch(jsonResponse({ error_code: "internal_error" }, 500));
+    });
+    // The hook reports only its last mutation, which succeeded: wait for every mutation to end.
+    await waitFor(() => {
+      expect(result.current.mutating).toBe(0);
+    });
+
+    expect(result.current.all.data?.items[1]).toEqual(savedByCore);
+  });
+
+  it("does not undo a newer edit that started after another edit of the item was answered", async () => {
+    const { answerPatch, result } = await renderLoadedRadar();
+    const savedByCore = { ...target, state: "discarded" as const, note: "Saved by core." };
+
+    act(() => {
+      result.current.update.mutate({ id: target.id, changes: { state: "idea" } });
+      result.current.update.mutate({ id: target.id, changes: { state: "discarded" } });
+    });
+    await waitFor(() => {
+      expect(result.current.all.data?.items[1]?.state).toBe("discarded");
+    });
+    await act(async () => {
+      await answerPatch(jsonResponse(savedByCore), '"discarded"');
+    });
+    await waitFor(() => {
+      expect(result.current.update.isSuccess).toBe(true);
+    });
+    act(() => {
+      result.current.update.mutate({ id: target.id, changes: { note: "Third." } });
+    });
+    await waitFor(() => {
+      expect(result.current.all.data?.items[1]?.note).toBe("Third.");
+    });
+
+    await act(async () => {
+      await answerPatch(jsonResponse({ error_code: "internal_error" }, 500), '"idea"');
+    });
+    // The edit that fails has ended; the third one is still open.
+    await waitFor(() => {
+      expect(result.current.mutating).toBe(1);
+    });
+
+    expect(result.current.all.data?.items[1]).toMatchObject({ state: "discarded", note: "Third." });
+  });
+
+  it("keeps what core returned when the edit that fails belongs to another instance of the hook", async () => {
+    const savedByCore = { ...target, state: "discarded" as const, note: "Saved by core." };
+    const { answerPatch } = stubCore();
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const first = renderHook(
+      () => {
+        const all = useRadarItems(NO_FILTERS);
+        return { data: all.data, isSuccess: all.isSuccess, mutate: useUpdateRadarItem().mutate };
+      },
+      { wrapper },
+    );
+    const second = renderHook(() => useUpdateRadarItem(), { wrapper });
+    await waitFor(() => {
+      expect(first.result.current.isSuccess).toBe(true);
+    });
+
+    act(() => {
+      first.result.current.mutate({ id: target.id, changes: { state: "idea" } });
+      second.result.current.mutate({ id: target.id, changes: { state: "discarded" } });
+    });
+    await waitFor(() => {
+      expect(first.result.current.data?.items[1]?.state).toBe("discarded");
+    });
+    await act(async () => {
+      await answerPatch(jsonResponse(savedByCore), '"discarded"');
+    });
+    await waitFor(() => {
+      expect(first.result.current.data?.items[1]).toEqual(savedByCore);
+    });
+    await act(async () => {
+      await answerPatch(jsonResponse({ error_code: "internal_error" }, 500), '"idea"');
+    });
+    await waitFor(() => {
+      expect(queryClient.isMutating()).toBe(0);
+    });
+
+    expect(first.result.current.data?.items[1]).toEqual(savedByCore);
   });
 
   it("puts the item back when core says it does not exist", async () => {
