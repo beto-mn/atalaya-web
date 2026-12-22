@@ -1,0 +1,213 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Inbox, Lightbulb } from "lucide-react";
+import type { HTMLAttributes } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { BarItem } from "./BarItem";
+import { GlassBar } from "./GlassBar";
+
+// The WebGL glass needs a GPU that jsdom does not have. It is a third-party boundary, so the
+// test replaces only it with a box that shows the props the bar gives it, and keeps the rest
+// of the host as the bar styles it. What the real glass does to the host (it removes its fill,
+// border, shadow and backdrop-filter) is not simulated: the tests check that the design's
+// edge and shadow are not on the host.
+interface GlassStubProps extends HTMLAttributes<HTMLDivElement> {
+  material: string;
+  tint: number;
+  blur: number;
+  optics: object;
+}
+
+vi.mock("@/components/liquid-glass/glass-card", () => ({
+  GlassCard: ({ material, tint, blur, optics, children, ...rest }: GlassStubProps) => (
+    <div
+      data-testid="webgl-glass"
+      data-material={material}
+      data-tint={tint}
+      data-blur={blur}
+      data-optics={JSON.stringify(optics)}
+      {...rest}
+    >
+      {children}
+    </div>
+  ),
+}));
+
+function renderBar(glass: boolean, onSelect = vi.fn<(id: string) => void>()) {
+  render(
+    <GlassBar label="Secciones" glass={glass}>
+      <BarItem
+        icon={Inbox}
+        label="Nuevos"
+        active
+        onSelect={() => {
+          onSelect("new");
+        }}
+      />
+      <BarItem
+        icon={Lightbulb}
+        label="Ideas"
+        active={false}
+        onSelect={() => {
+          onSelect("ideas");
+        }}
+      />
+      <BarItem
+        icon={Lightbulb}
+        label="Todos"
+        active={false}
+        onSelect={() => {
+          onSelect("all");
+        }}
+      />
+    </GlassBar>,
+  );
+  return onSelect;
+}
+
+describe("GlassBar", () => {
+  it("draws the CSS glass when WebGL is not used: filled, frosted, with the edge and the shadow", () => {
+    renderBar(false);
+
+    const bar = screen.getByRole("tablist", { name: "Secciones" });
+    expect(screen.queryByTestId("webgl-glass")).not.toBeInTheDocument();
+    expect(bar).toHaveClass("rounded-full", "h-13", "bg-glass-fill", "backdrop-blur-[3px]");
+    expect(bar.querySelector('[data-part="shadow"]')).toHaveClass("shadow-glass");
+    expect(bar.querySelector('[data-part="edge"]')).toHaveClass(
+      "border-glass-edge",
+      "shadow-[inset_0_1px_0_var(--highlight)]",
+    );
+  });
+
+  it("asks the WebGL glass for clear glass with the design's fill, blur and no rim lines", () => {
+    renderBar(true);
+
+    const bar = screen.getByTestId("webgl-glass");
+    expect(bar).toHaveAttribute("role", "tablist");
+    expect(bar).toHaveAttribute("data-material", "clear");
+    // glass-fill: white at 12 % in light mode (#FFFFFF1F) and nothing in dark mode.
+    expect(bar).toHaveAttribute("data-tint", "0.12");
+    expect(JSON.parse(bar.dataset.optics ?? "")).toEqual({
+      borderAlpha: 0,
+      outlineAlpha: 0,
+      saturation: 1,
+      dark: { tint: 0 },
+    });
+    expect(bar).toHaveAttribute("data-blur", "3");
+    expect(bar).toHaveClass("rounded-full", "h-13");
+  });
+
+  it("keeps the design's shadow and edge as children of the WebGL bar, not on the host", () => {
+    renderBar(true);
+
+    const bar = screen.getByTestId("webgl-glass");
+    // The glass removes the host's fill, border, shadow and backdrop-filter: none is asked of the host.
+    expect(bar.className).not.toMatch(/shadow|bg-glass|backdrop|border-glass/);
+    expect(bar).toHaveClass("border-0!");
+    expect(bar.querySelector('[data-part="shadow"]')).toHaveClass("shadow-glass", "-z-2");
+    expect(bar.querySelector('[data-part="edge"]')).toHaveClass("border-glass-edge");
+    expect(bar.querySelector('[data-part="edge"]')).toHaveClass(
+      "shadow-[inset_0_1px_0_var(--highlight)]",
+    );
+    expect(bar.querySelector('[data-part="shadow"]')?.parentElement).toBe(bar);
+  });
+
+  describe("choosing the look from the browser", () => {
+    function stubBrowser({ webgl2, reducedMotion }: { webgl2: boolean; reducedMotion: boolean }) {
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+        webgl2 ? ({ getExtension: () => null } as unknown as RenderingContext) : null,
+      );
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: reducedMotion && query === "(prefers-reduced-motion: reduce)",
+      }));
+      render(
+        <GlassBar label="Secciones">
+          <BarItem icon={Inbox} label="Nuevos" active onSelect={() => undefined} />
+        </GlassBar>,
+      );
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it("uses the WebGL glass with WebGL2 and full motion", () => {
+      stubBrowser({ webgl2: true, reducedMotion: false });
+
+      expect(screen.getByTestId("webgl-glass")).toBeInTheDocument();
+    });
+
+    it("uses the CSS glass with reduced motion, even with WebGL2", () => {
+      stubBrowser({ webgl2: true, reducedMotion: true });
+
+      expect(screen.queryByTestId("webgl-glass")).not.toBeInTheDocument();
+      expect(screen.getByRole("tablist")).toHaveClass("backdrop-blur-[3px]");
+    });
+
+    it("keeps the CSS glass accessible: a named tab list with its selected tab", () => {
+      stubBrowser({ webgl2: false, reducedMotion: false });
+
+      expect(screen.getByRole("tablist", { name: "Secciones" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Nuevos", selected: true })).toBeInTheDocument();
+    });
+  });
+
+  it("marks the active item as the selected tab and the others as not selected", () => {
+    renderBar(false);
+
+    expect(screen.getByRole("tab", { name: "Nuevos" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Ideas" })).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("styles the active item with the signal outline and the default one muted", () => {
+    renderBar(false);
+
+    const active = screen.getByRole("tab", { name: "Nuevos" });
+    expect(active).toHaveClass("fade-outline", "shadow-ambient-signal", "text-text", "font-medium");
+    expect(active.querySelector("svg")).toHaveClass("text-nav-active-icon");
+    const idle = screen.getByRole("tab", { name: "Ideas" });
+    expect(idle).toHaveClass("text-text-muted", "font-normal");
+    expect(idle).not.toHaveClass("fade-outline");
+    expect(idle.querySelector("svg")).toHaveClass("text-text-muted");
+  });
+
+  it("selects an item with the pointer", async () => {
+    const onSelect = renderBar(false);
+
+    await userEvent.click(screen.getByRole("tab", { name: "Ideas" }));
+
+    expect(onSelect).toHaveBeenCalledWith("ideas");
+  });
+
+  it("puts only the active tab in the tab order and selects with Enter and Space", async () => {
+    const onSelect = renderBar(false);
+    const user = userEvent.setup();
+
+    expect(screen.getByRole("tab", { name: "Ideas" })).toHaveAttribute("tabindex", "-1");
+    await user.tab();
+    expect(screen.getByRole("tab", { name: "Nuevos" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenLastCalledWith("new");
+    await user.keyboard("[Space]");
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
+
+  it("moves the focus with the arrows, wrapping, and with Home and End", async () => {
+    renderBar(false);
+    const user = userEvent.setup();
+    await user.tab();
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Ideas" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tab", { name: "Todos" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Nuevos" })).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: "Todos" })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "Nuevos" })).toHaveFocus();
+  });
+});
