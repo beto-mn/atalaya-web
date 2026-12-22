@@ -35,7 +35,7 @@ interface Module {
 }
 
 const MODULES = [
-  { id: "home", label: "Inicio", icon: House },
+  { id: "home", label: "Inicio", icon: House, soon: true },
   { id: "radar", label: "Radar de contenido", icon: Radar },
   { id: "tech", label: "Tech Radar", icon: Cpu, soon: true },
   { id: "finance", label: "Finanzas", icon: Wallet, soon: true },
@@ -43,10 +43,12 @@ const MODULES = [
   { id: "hub", label: "Hub", icon: LayoutGrid, soon: true },
 ] as const satisfies readonly Module[];
 
-export type NavigableModuleId = "home" | "radar";
+export type ModuleId = (typeof MODULES)[number]["id"];
+// The modules that can be opened: the ones without `soon`.
+export type NavigableModuleId = "radar";
 
 interface SidebarLedProps {
-  activeId: NavigableModuleId;
+  activeId: ModuleId;
   onNavigate: (id: NavigableModuleId) => void;
   defaultOpen?: boolean;
   // Cuts straight to the new item. By default it follows the browser's setting.
