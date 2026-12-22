@@ -6,14 +6,14 @@ import { MANUAL, NOW, TREND, VIDEO } from "./fixtures";
 import { RadarItem, type RadarItemActions } from "./RadarItem";
 import type { RadarItemData } from "./types";
 
-function renderItem(item: RadarItemData) {
+function renderItem(item: RadarItemData, highlighted?: boolean) {
   const actions: RadarItemActions = {
     onSaveIdea: vi.fn<(id: string) => void>(),
     onDiscard: vi.fn<(id: string) => void>(),
     onUndo: vi.fn<(id: string) => void>(),
     onEditNote: vi.fn<(id: string) => void>(),
   };
-  render(<RadarItem item={item} now={NOW} actions={actions} />);
+  render(<RadarItem item={item} now={NOW} actions={actions} highlighted={highlighted} />);
   return actions;
 }
 
@@ -256,6 +256,34 @@ describe("RadarItem", () => {
       renderItem({ ...VIDEO, note: "usar en el video de setup" });
 
       expect(screen.getByText("Tu nota: usar en el video de setup")).toBeInTheDocument();
+    });
+  });
+
+  describe("highlighted, as the item a duplicate capture pointed to", () => {
+    it("draws the 1.5 px outline in signal with its two glows, and no tag inside the row", () => {
+      renderItem(MANUAL, true);
+
+      expect(row()).toHaveClass(
+        "border-[1.5px]",
+        "border-signal",
+        "shadow-[0_0_14px_var(--signal-glow),inset_0_0_8px_var(--signal)]",
+      );
+      expect(row()).not.toHaveClass("border", "border-border");
+      // The tag is drawn above the row, by the list.
+      expect(screen.queryByText("Ya estaba en tu radar")).not.toBeInTheDocument();
+    });
+
+    it("keeps the dimmed look of a discarded item", () => {
+      renderItem({ ...MANUAL, state: "discarded" }, true);
+
+      expect(row()).toHaveClass("border-signal", "opacity-60");
+    });
+
+    it("is the normal row by default", () => {
+      renderItem(MANUAL);
+
+      expect(row()).toHaveClass("border", "border-border");
+      expect(row()).not.toHaveClass("border-signal");
     });
   });
 });
