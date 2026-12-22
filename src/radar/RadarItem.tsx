@@ -1,7 +1,7 @@
 import { ExternalLink, Hand, Lightbulb, Pencil, StickyNote, Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { NO_VALUE, formatCount, itemMeta, sourceLine } from "./format";
+import { NO_VALUE, formatCount, itemMeta, sourceLine, stateName } from "./format";
 import { OutlierBox } from "./OutlierBox";
 import { PlatformMark } from "./PlatformMark";
 import type { ItemState, RadarItemData } from "./types";
@@ -19,12 +19,6 @@ interface RadarItemProps {
   now: Date;
   actions: RadarItemActions;
 }
-
-const STATE_LABELS: Record<ItemState, string> = {
-  unreviewed: "Nuevo",
-  idea: "Idea",
-  discarded: "Descartado",
-};
 
 const ROW_LOOK: Record<ItemState, string> = {
   unreviewed: "border-border",
@@ -116,9 +110,7 @@ function Decision({ item, actions }: { item: RadarItemData; actions: RadarItemAc
       <div className="flex items-center gap-1.5">
         <span className="flex items-center gap-1.5 rounded-sm border border-border bg-surface-hover px-2 py-[3px]">
           <span aria-hidden="true" className={`size-1.5 rounded-full ${DOT_LOOK[state]}`} />
-          <span className="font-sans text-xs font-medium text-text-muted">
-            {STATE_LABELS[state]}
-          </span>
+          <span className="font-sans text-xs font-medium text-text-muted">{stateName(state)}</span>
         </span>
         <span className="flex-1" />
         {isWebUrl(url) ? (

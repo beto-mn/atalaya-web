@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OPEN_SHAPE, CLOSED_SHAPE, ledBox, tabBox } from "./ledGeometry";
-import { SidebarLed, type NavigableModuleId } from "./SidebarLed";
+import { SidebarLed, type ModuleId, type NavigableModuleId } from "./SidebarLed";
 
 function renderSidebar(
   props: {
-    activeId?: NavigableModuleId;
+    activeId?: ModuleId;
     defaultOpen?: boolean;
     reducedMotion?: boolean;
     onNavigate?: (id: NavigableModuleId) => void;
@@ -22,7 +22,7 @@ function renderSidebar(
       reducedMotion={props.reducedMotion ?? false}
     />,
   );
-  const rerender = (activeId: NavigableModuleId) => {
+  const rerender = (activeId: ModuleId) => {
     view.rerender(
       <SidebarLed
         activeId={activeId}
@@ -72,7 +72,7 @@ describe("SidebarLed", () => {
       expect(screen.queryByText("v0.1 · local")).not.toBeInTheDocument();
       expect(screen.queryByText("Pronto")).not.toBeInTheDocument();
       // The labels stay for assistive technology, and the items shrink to 44 px squares.
-      expect(screen.getByRole("button", { name: "Inicio" })).toHaveClass("w-11");
+      expect(screen.getByRole("button", { name: "Inicio, pronto" })).toHaveClass("w-11");
       const open = screen.getByRole("button", { name: "Abrir barra lateral" });
       expect(open).toHaveAttribute("aria-expanded", "false");
 
@@ -99,9 +99,9 @@ describe("SidebarLed", () => {
       expect(active).toHaveClass("font-semibold", "text-text");
       expect(active).not.toHaveClass("bg-surface-hover");
       expect(active.querySelector("svg")).toHaveClass("text-nav-active-icon");
-      const other = screen.getByRole("button", { name: "Inicio" });
+      const other = screen.getByRole("button", { name: "Inicio, pronto" });
       expect(other).not.toHaveAttribute("aria-current");
-      expect(other).toHaveClass("bg-surface-hover", "text-text-muted");
+      expect(other).toHaveClass("bg-surface-hover", "text-text-subtle");
     });
 
     it("draws the active tab and the LED at the item's position, open and closed", async () => {
@@ -125,7 +125,7 @@ describe("SidebarLed", () => {
       );
     });
 
-    it("moves the indicator to the first item when Inicio is active", () => {
+    it("draws the indicator at the first item when the first item is the active one", () => {
       const { container } = renderSidebar({ activeId: "home" });
 
       expect(part(container, "tab")?.style.top).toBe("82px");
@@ -137,8 +137,8 @@ describe("SidebarLed", () => {
     it('show "Pronto" and cannot be clicked', async () => {
       const { onNavigate } = renderSidebar();
 
-      expect(screen.getAllByText("Pronto")).toHaveLength(4);
-      for (const name of ["Tech Radar", "Finanzas", "Chat", "Hub"]) {
+      expect(screen.getAllByText("Pronto")).toHaveLength(5);
+      for (const name of ["Inicio", "Tech Radar", "Finanzas", "Chat", "Hub"]) {
         const row = screen.getByRole("button", { name: `${name}, pronto` });
         expect(row).toBeDisabled();
         expect(within(row).getByText("Pronto")).toBeInTheDocument();
@@ -147,12 +147,9 @@ describe("SidebarLed", () => {
       expect(onNavigate).not.toHaveBeenCalled();
     });
 
-    it("do not show Pronto on the modules that exist", () => {
+    it("do not show Pronto on the module that exists", () => {
       renderSidebar();
 
-      expect(
-        within(screen.getByRole("button", { name: "Inicio" })).queryByText("Pronto"),
-      ).toBeNull();
       expect(
         within(screen.getByRole("button", { name: "Radar de contenido" })).queryByText("Pronto"),
       ).toBeNull();
@@ -163,9 +160,9 @@ describe("SidebarLed", () => {
     it("asks to navigate to the module that was clicked", async () => {
       const { onNavigate } = renderSidebar({ activeId: "radar" });
 
-      await userEvent.click(screen.getByRole("button", { name: "Inicio" }));
+      await userEvent.click(screen.getByRole("button", { name: "Radar de contenido" }));
 
-      expect(onNavigate).toHaveBeenCalledExactlyOnceWith("home");
+      expect(onNavigate).toHaveBeenCalledExactlyOnceWith("radar");
     });
 
     it("can be used with the keyboard", async () => {
@@ -174,11 +171,12 @@ describe("SidebarLed", () => {
 
       await user.tab();
       expect(screen.getByRole("button", { name: "Cerrar barra lateral" })).toHaveFocus();
+      // Inicio is "Pronto" and disabled: the focus goes past it to the module that exists.
       await user.tab();
-      expect(screen.getByRole("button", { name: "Inicio" })).toHaveFocus();
+      expect(screen.getByRole("button", { name: "Radar de contenido" })).toHaveFocus();
       await user.keyboard("{Enter}");
 
-      expect(onNavigate).toHaveBeenCalledWith("home");
+      expect(onNavigate).toHaveBeenCalledWith("radar");
     });
   });
 
@@ -201,7 +199,7 @@ describe("SidebarLed", () => {
     it("runs the four steps of the change in 240 ms", () => {
       const { container } = startChange();
       const sidebar = screen.getByRole("complementary");
-      const inicio = screen.getByRole("button", { name: "Inicio" });
+      const inicio = screen.getByRole("button", { name: "Inicio, pronto" });
       const radar = screen.getByRole("button", { name: "Radar de contenido" });
 
       // 0 ms: the previous item is still active, with its LED at full strength.

@@ -76,6 +76,21 @@ export function radarSource(overrides: Partial<RadarSource> = {}): RadarSource {
   };
 }
 
+// The fixed source that `GET /api/radar/sources` always lists: no job captures it, so it is
+// always `never`, and it has no market, platform or account.
+export function manualSource(): RadarSource {
+  return radarSource({
+    id: "manual",
+    name: "Manual capture",
+    kind: "manual",
+    market: null,
+    platform: null,
+    account: null,
+    last_run_at: null,
+    last_status: "never",
+  });
+}
+
 export function radarPage(items: RadarItem[], nextCursor: string | null, total: number) {
   return { items, next_cursor: nextCursor, total };
 }
@@ -92,4 +107,37 @@ export function stubFetch(implementation: (url: string, init?: RequestInit) => P
   const fetchMock = vi.fn(implementation);
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
+}
+
+interface CoreHandlers {
+  // The body (or the response) for a `GET /api/radar/items`, from its query string.
+  items?: (params: URLSearchParams) => unknown;
+  sources?: () => unknown;
+  // The response to a `PATCH /api/radar/items/{id}`, from the item id and the JSON it sent.
+  patch?: (id: string, body: unknown) => Response | Promise<Response>;
+}
+
+function asResponse(body: unknown): Response {
+  return body instanceof Response ? body : jsonResponse(body);
+}
+
+// A fake core behind `fetch`: it answers each route of the radar API with what the test gives,
+// and rejects any other request, so a call the test did not expect fails it.
+export function stubCore(handlers: CoreHandlers) {
+  return stubFetch((url, init) => {
+    const { pathname, searchParams } = new URL(url, "http://localhost");
+    const method = init?.method ?? "GET";
+    if (method === "GET" && pathname === "/api/radar/items" && handlers.items) {
+      return Promise.resolve(asResponse(handlers.items(searchParams)));
+    }
+    if (method === "GET" && pathname === "/api/radar/sources" && handlers.sources) {
+      return Promise.resolve(asResponse(handlers.sources()));
+    }
+    const id = /^\/api\/radar\/items\/([^/]+)$/.exec(pathname)?.[1];
+    if (method === "PATCH" && id !== undefined && handlers.patch) {
+      const body: unknown = JSON.parse(init?.body as string);
+      return Promise.resolve(handlers.patch(id, body));
+    }
+    return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+  });
 }

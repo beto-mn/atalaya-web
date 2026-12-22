@@ -1,9 +1,9 @@
-import type { RadarFilters } from "./filters";
+import type { RadarQuery } from "./filters";
 
 // Every radar query lives under the "radar" prefix; the lists of items under "items", one per
-// set of filters.
+// query (the filters, the section's state and the order).
 export const radarKeys = {
   itemLists: ["radar", "items"] as const,
-  items: (filters: RadarFilters) => ["radar", "items", filters] as const,
+  items: (query: RadarQuery) => ["radar", "items", query] as const,
   sources: ["radar", "sources"] as const,
 };

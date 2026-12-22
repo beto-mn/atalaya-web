@@ -11,9 +11,9 @@ import {
   radarSource,
   stubFetch,
 } from "../radar/testData";
-import type { RadarFilters } from "../radar/filters";
+import type { RadarRequest } from "../radar/filters";
 
-const NO_FILTERS: RadarFilters = { hitsOnly: false, sort: "recent" };
+const NO_FILTERS: RadarRequest = { hitsOnly: false, sort: "recent" };
 
 // A value of the wrong type for each field of an item, so no field can stop being checked.
 const WRONG_ITEM_FIELDS: Record<keyof RadarItem, unknown> = {
