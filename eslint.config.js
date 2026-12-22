@@ -5,7 +5,14 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "src/api/schema.d.ts"] },
+  {
+    ignores: [
+      "dist",
+      "src/api/schema.d.ts",
+      // Third-party code copied verbatim (MIT); it does not follow this repo's strict rules.
+      "src/components/liquid-glass",
+    ],
+  },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
