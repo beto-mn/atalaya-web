@@ -62,6 +62,10 @@ function mapItem(data: ItemsData, id: string, change: (item: RadarItem) => Radar
 export function useUpdateRadarItem() {
   const queryClient = useQueryClient();
 
+  function isLatestEdit(id: string, sequence: number) {
+    return sequence === editsOf(queryClient).get(id)?.latest;
+  }
+
   function updateCachedItem(id: string, change: (item: RadarItem) => RadarItem) {
     queryClient.setQueriesData<ItemsData>({ queryKey: radarKeys.itemLists }, (data) =>
       data === undefined ? data : mapItem(data, id, change),
@@ -93,16 +97,16 @@ export function useUpdateRadarItem() {
       return { sequence: entry.latest, previousItems };
     },
     onError: (_error, { id }, context) => {
-      if (context === undefined || context.sequence !== editsOf(queryClient).get(id)?.latest)
-        return;
+      if (context === undefined || !isLatestEdit(id, context.sequence)) return;
       context.previousItems.forEach(({ queryKey, previous }) => {
         queryClient.setQueryData<ItemsData>(queryKey, (data) =>
           data === undefined ? data : mapItem(data, id, () => previous),
         );
       });
     },
-    onSuccess: (updated) => {
-      updateCachedItem(updated.id, () => updated);
+    onSuccess: (updated, { id }, context) => {
+      // A newer edit of the item is still open: its own answer will show core's value.
+      if (isLatestEdit(id, context.sequence)) updateCachedItem(updated.id, () => updated);
     },
     onSettled: (_data, _error, { id }) => {
       const itemEdits = editsOf(queryClient);

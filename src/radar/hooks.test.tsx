@@ -510,6 +510,47 @@ describe("useUpdateRadarItem", () => {
     expect(result.current.all.data?.items[1]).toMatchObject({ state: "discarded", note: "Third." });
   });
 
+  it("shows the newest edit while the older one is answered, then what core returned for it", async () => {
+    const { answerPatch, result } = await renderLoadedRadar();
+    const savedByCoreForA = {
+      ...target,
+      state: "idea" as const,
+      note: "Saved for the first edit.",
+    };
+    const savedByCoreForB = {
+      ...target,
+      state: "discarded" as const,
+      note: "Saved for the second edit.",
+    };
+
+    act(() => {
+      result.current.update.mutate({ id: target.id, changes: { state: "idea" } });
+      result.current.update.mutate({ id: target.id, changes: { state: "discarded" } });
+    });
+    await waitFor(() => {
+      expect(result.current.all.data?.items[1]?.state).toBe("discarded");
+    });
+
+    // The first edit is answered while the second one is still open: the item does not flicker.
+    await act(async () => {
+      await answerPatch(jsonResponse(savedByCoreForA), '"idea"');
+    });
+    await waitFor(() => {
+      expect(result.current.mutating).toBe(1);
+    });
+    expect(result.current.all.data?.items[1]).toMatchObject({ state: "discarded", note: null });
+    expect(result.current.mexico.data?.items[0]).toMatchObject({ state: "discarded", note: null });
+
+    await act(async () => {
+      await answerPatch(jsonResponse(savedByCoreForB), '"discarded"');
+    });
+    await waitFor(() => {
+      expect(result.current.mutating).toBe(0);
+    });
+    expect(result.current.all.data?.items[1]).toEqual(savedByCoreForB);
+    expect(result.current.mexico.data?.items[0]).toEqual(savedByCoreForB);
+  });
+
   it("keeps what core returned when the edit that fails belongs to another instance of the hook", async () => {
     const savedByCore = { ...target, state: "discarded" as const, note: "Saved by core." };
     const { answerPatch } = stubCore();
