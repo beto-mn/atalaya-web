@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Inbox, Lightbulb } from "lucide-react";
 import type { HTMLAttributes } from "react";
@@ -33,6 +33,16 @@ vi.mock("@/components/liquid-glass/glass-card", () => ({
     </div>
   ),
 }));
+
+// The tab list is inside the glass, which is its parent: the one that has the fill, the frost,
+// the edge and the shadow.
+function surfaceOf(tablist: HTMLElement): HTMLElement {
+  const surface = tablist.parentElement;
+  if (surface === null) {
+    throw new Error("The tab list has no parent");
+  }
+  return surface;
+}
 
 function renderBar(glass: boolean, onSelect = vi.fn<(id: string) => void>()) {
   render(
@@ -70,7 +80,7 @@ describe("GlassBar", () => {
   it("draws the CSS glass when WebGL is not used: filled, frosted, with the edge and the shadow", () => {
     renderBar(false);
 
-    const bar = screen.getByRole("tablist", { name: "Secciones" });
+    const bar = surfaceOf(screen.getByRole("tablist", { name: "Secciones" }));
     expect(screen.queryByTestId("webgl-glass")).not.toBeInTheDocument();
     expect(bar).toHaveClass("rounded-full", "h-13", "bg-glass-fill", "backdrop-blur-[3px]");
     expect(bar.querySelector('[data-part="shadow"]')).toHaveClass("shadow-glass");
@@ -84,7 +94,9 @@ describe("GlassBar", () => {
     renderBar(true);
 
     const bar = screen.getByTestId("webgl-glass");
-    expect(bar).toHaveAttribute("role", "tablist");
+    // The tab list is a child of the glass, not the glass itself.
+    expect(bar).not.toHaveAttribute("role");
+    expect(surfaceOf(screen.getByRole("tablist", { name: "Secciones" }))).toBe(bar);
     expect(bar).toHaveAttribute("data-material", "clear");
     // glass-fill: white at 12 % in light mode (#FFFFFF1F) and nothing in dark mode.
     expect(bar).toHaveAttribute("data-tint", "0.12");
@@ -143,7 +155,7 @@ describe("GlassBar", () => {
       stubBrowser({ webgl2: true, reducedMotion: true });
 
       expect(screen.queryByTestId("webgl-glass")).not.toBeInTheDocument();
-      expect(screen.getByRole("tablist")).toHaveClass("backdrop-blur-[3px]");
+      expect(surfaceOf(screen.getByRole("tablist"))).toHaveClass("backdrop-blur-[3px]");
     });
 
     it("keeps the CSS glass accessible: a named tab list with its selected tab", () => {
@@ -209,5 +221,54 @@ describe("GlassBar", () => {
     expect(screen.getByRole("tab", { name: "Todos" })).toHaveFocus();
     await user.keyboard("{Home}");
     expect(screen.getByRole("tab", { name: "Nuevos" })).toHaveFocus();
+  });
+
+  describe("with an action", () => {
+    function renderBarWithAction() {
+      render(
+        <GlassBar
+          label="Secciones"
+          glass={false}
+          action={<button type="button">Capturar link</button>}
+        >
+          <BarItem icon={Inbox} label="Nuevos" active onSelect={() => undefined} />
+          <BarItem icon={Lightbulb} label="Ideas" active={false} onSelect={() => undefined} />
+        </GlassBar>,
+      );
+    }
+
+    it("puts the action after the tabs and a divider, outside the tab list", () => {
+      renderBarWithAction();
+
+      const tablist = screen.getByRole("tablist", { name: "Secciones" });
+      const action = screen.getByRole("button", { name: "Capturar link" });
+      expect(tablist).not.toContainElement(action);
+      expect(within(tablist).getAllByRole("tab")).toHaveLength(2);
+      const surface = surfaceOf(tablist);
+      expect(action.parentElement).toBe(surface);
+      const divider = surface.querySelector('[data-part="divider"]');
+      expect(divider).toHaveClass("h-6", "w-px", "bg-border-strong");
+      expect(tablist.compareDocumentPosition(divider ?? tablist)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(divider?.compareDocumentPosition(action)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it("keeps the arrows between the tabs: the action is not one of them", async () => {
+      renderBarWithAction();
+      const user = userEvent.setup();
+      await user.tab();
+
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("tab", { name: "Ideas" })).toHaveFocus();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("tab", { name: "Nuevos" })).toHaveFocus();
+    });
+
+    it("draws no divider without an action", () => {
+      renderBar(false);
+
+      expect(document.querySelector('[data-part="divider"]')).not.toBeInTheDocument();
+    });
   });
 });

@@ -82,10 +82,12 @@ describe("App", () => {
     it("is as wide as its content, not as the whole content area", async () => {
       renderApp();
 
-      const bar = await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const tablist = await screen.findByRole("tablist", { name: "Secciones del radar" });
 
-      // A flex item of a row, so it shrinks to its tabs; it keeps its own height.
-      expect(bar.parentElement).toHaveClass("flex");
+      // The glass bar holds the tabs and the capture button. A flex item of a row, so it shrinks
+      // to its content; it keeps its own height.
+      const bar = tablist.parentElement;
+      expect(bar?.parentElement).toHaveClass("flex");
       expect(bar).not.toHaveClass("w-full");
       expect(bar).toHaveClass("h-13");
     });
