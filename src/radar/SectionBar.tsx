@@ -22,23 +22,26 @@ interface SectionBarProps {
 // The glass bar of the radar's sections. A section with a count reads "Nuevos · 138"; one whose
 // count is not known (loading, or its request failed) reads as its name alone.
 export function SectionBar({ active, counts, onSelect }: SectionBarProps) {
+  // The bar is as wide as its content, at the left, and keeps its own height.
   return (
-    <GlassBar label="Secciones del radar">
-      {SECTIONS.map((section) => {
-        const { label, icon } = SECTION_ITEMS[section];
-        const count = section === "sources" ? undefined : counts[section];
-        return (
-          <BarItem
-            key={section}
-            icon={icon}
-            label={typeof count === "number" ? `${label} · ${String(count)}` : label}
-            active={section === active}
-            onSelect={() => {
-              onSelect(section);
-            }}
-          />
-        );
-      })}
-    </GlassBar>
+    <div className="flex">
+      <GlassBar label="Secciones del radar">
+        {SECTIONS.map((section) => {
+          const { label, icon } = SECTION_ITEMS[section];
+          const count = section === "sources" ? undefined : counts[section];
+          return (
+            <BarItem
+              key={section}
+              icon={icon}
+              label={typeof count === "number" ? `${label} · ${String(count)}` : label}
+              active={section === active}
+              onSelect={() => {
+                onSelect(section);
+              }}
+            />
+          );
+        })}
+      </GlassBar>
+    </div>
   );
 }

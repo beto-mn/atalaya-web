@@ -223,25 +223,25 @@ describe("the sources", () => {
       renderPage();
       await screen.findByRole("article");
 
-      await user.click(screen.getByRole("button", { name: "Tipo · Todos" }));
+      await user.click(screen.getByRole("button", { name: "Tipo Todos" }));
       await user.click(screen.getByRole("option", { name: "YouTube" }));
       expect(screen.getByRole("region", { name: "YouTube" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "RSS" })).not.toBeInTheDocument();
       expect(screen.queryByRole("article")).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "Tipo · YouTube" }));
+      await user.click(screen.getByRole("button", { name: "Tipo YouTube" }));
       await user.click(screen.getByRole("option", { name: "Todos" }));
-      await user.click(screen.getByRole("button", { name: "Estado · Todos" }));
+      await user.click(screen.getByRole("button", { name: "Estado Todos" }));
       await user.click(screen.getByRole("option", { name: "Sin corrida" }));
       expect(screen.getByRole("region", { name: "Tendencias" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "RSS" })).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "Estado · Sin corrida" }));
+      await user.click(screen.getByRole("button", { name: "Estado Sin corrida" }));
       await user.click(screen.getByRole("option", { name: "Todos" }));
       const chip = screen.getByRole("button", { name: "Con error · 1" });
       await user.click(chip);
       expect(chip).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByRole("button", { name: "Estado · Con error" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Estado Con error" })).toBeInTheDocument();
       expect(screen.getByText("1 fuente", { selector: "span.text-sm" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "YouTube" })).not.toBeInTheDocument();
     });

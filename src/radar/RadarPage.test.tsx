@@ -109,7 +109,7 @@ describe("RadarPage", () => {
       renderPage();
       await screen.findByRole("tab", { name: "Nuevos · 138" });
 
-      await user.click(screen.getByRole("button", { name: "Mercado · Todos" }));
+      await user.click(screen.getByRole("button", { name: "Mercado Todos" }));
       await user.click(screen.getByRole("option", { name: "México" }));
 
       expect(await screen.findByRole("tab", { name: "Nuevos · 69" })).toBeInTheDocument();
@@ -360,8 +360,8 @@ describe("RadarPage", () => {
 
       expect(await screen.findAllByRole("article")).toHaveLength(1);
       expect(window.location.search).toBe("?seccion=ideas&sort=hits");
-      expect(screen.getByRole("button", { name: "Mercado · Todos" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Fecha · 7 días" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mercado Todos" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Fecha 7 días" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Solo los que pegaron (≥ 3×)" })).toHaveAttribute(
         "aria-pressed",
         "false",
@@ -408,7 +408,7 @@ describe("RadarPage", () => {
       // No count to show, and it is not loading anymore.
       expect(screen.getByText("RADAR DE CONTENIDO")).toBeInTheDocument();
       expect(screen.queryByText(/CARGANDO/)).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Mercado · México" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mercado México" })).toBeInTheDocument();
       expect(screen.queryByRole("article")).not.toBeInTheDocument();
 
       failing = false;
@@ -509,7 +509,7 @@ describe("RadarPage", () => {
       expect(await screen.findByText("RADAR DE CONTENIDO · FUENTES")).toBeInTheDocument();
       expect(await screen.findByText("1 ok")).toBeInTheDocument();
       expect(screen.queryByRole("article")).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Mercado · Todos" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Mercado Todos" })).not.toBeInTheDocument();
     });
   });
 
@@ -519,12 +519,12 @@ describe("RadarPage", () => {
       renderPage();
 
       for (const name of [
-        "Mercado · Todos",
-        "Plataforma · Todas",
-        "Cuenta · Todas",
-        "Formato · Todos",
-        "Fecha · 7 días",
-        "Orden · Recientes",
+        "Mercado Todos",
+        "Plataforma Todas",
+        "Cuenta Todas",
+        "Formato Todos",
+        "Fecha 7 días",
+        "Orden Recientes",
       ]) {
         expect(screen.getByRole("button", { name })).toBeInTheDocument();
       }
@@ -532,34 +532,31 @@ describe("RadarPage", () => {
         "aria-pressed",
         "false",
       );
+      expect(screen.getByRole("button", { name: "Solo los que pegaron (≥ 3×)" })).toHaveClass(
+        "h-7",
+      );
       expect(window.location.search).toBe("");
       await screen.findAllByRole("article");
     });
 
     it.each([
-      ["Mercado · Todos", "México", "?market=mx", "market", "mx"],
-      ["Mercado · Todos", "EE. UU.", "?market=us", "market", "us"],
-      ["Mercado · Todos", "China", "?market=cn", "market", "cn"],
-      ["Plataforma · Todas", "YouTube", "?platform=youtube", "platform", "youtube"],
-      ["Plataforma · Todas", "Tendencias", "?platform=google_trends", "platform", "google_trends"],
+      ["Mercado Todos", "México", "?market=mx", "market", "mx"],
+      ["Mercado Todos", "EE. UU.", "?market=us", "market", "us"],
+      ["Mercado Todos", "China", "?market=cn", "market", "cn"],
+      ["Plataforma Todas", "YouTube", "?platform=youtube", "platform", "youtube"],
+      ["Plataforma Todas", "Tendencias", "?platform=google_trends", "platform", "google_trends"],
       [
-        "Plataforma · Todas",
+        "Plataforma Todas",
         "Creative Center",
         "?platform=creative_center",
         "platform",
         "creative_center",
       ],
-      [
-        "Cuenta · Todas",
-        "Example Channel",
-        "?account=Example+Channel",
-        "account",
-        "Example Channel",
-      ],
-      ["Formato · Todos", "Tendencia", "?format=trend", "format", "trend"],
-      ["Formato · Todos", "Post", "?format=post", "format", "post"],
-      ["Formato · Todos", "Video largo", "?format=long_video", "format", "long_video"],
-      ["Orden · Recientes", "Más pegaron", "?sort=hits", "sort", "hits"],
+      ["Cuenta Todas", "Example Channel", "?account=Example+Channel", "account", "Example Channel"],
+      ["Formato Todos", "Tendencia", "?format=trend", "format", "trend"],
+      ["Formato Todos", "Post", "?format=post", "format", "post"],
+      ["Formato Todos", "Video largo", "?format=long_video", "format", "long_video"],
+      ["Orden Recientes", "Más pegaron", "?sort=hits", "sort", "hits"],
     ])("%s → %s writes %s and asks core for it", async (chip, option, search, param, value) => {
       const fetchMock = stubRadar();
       const user = userEvent.setup();
@@ -574,7 +571,7 @@ describe("RadarPage", () => {
         const last = itemRequests(fetchMock).filter((params) => params.get(param) === value);
         expect(last.length).toBeGreaterThan(0);
       });
-      expect(screen.getByRole("button", { name: new RegExp(`· ${option}$`) })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: new RegExp(` ${option}$`) })).toBeInTheDocument();
     });
 
     it.each([
@@ -588,7 +585,7 @@ describe("RadarPage", () => {
         renderPage();
         await screen.findAllByRole("article");
 
-        await user.click(screen.getByRole("button", { name: "Fecha · 7 días" }));
+        await user.click(screen.getByRole("button", { name: "Fecha 7 días" }));
         await user.click(screen.getByRole("option", { name: option }));
 
         expect(window.location.search).toBe(search);
@@ -604,7 +601,7 @@ describe("RadarPage", () => {
       renderPage();
       await screen.findAllByRole("article");
 
-      await user.click(screen.getByRole("button", { name: "Fecha · 7 días" }));
+      await user.click(screen.getByRole("button", { name: "Fecha 7 días" }));
       await user.click(screen.getByRole("option", { name: "Todo" }));
 
       expect(window.location.search).toBe("?fecha=todo");
@@ -640,7 +637,7 @@ describe("RadarPage", () => {
       const user = userEvent.setup();
       renderPage();
 
-      await user.click(screen.getByRole("button", { name: "Mercado · México" }));
+      await user.click(screen.getByRole("button", { name: "Mercado México" }));
       await user.click(screen.getByRole("option", { name: "Todos" }));
 
       expect(window.location.search).toBe("?platform=web");
@@ -666,7 +663,7 @@ describe("RadarPage", () => {
       renderPage();
       await screen.findAllByRole("article");
 
-      await user.click(screen.getByRole("button", { name: "Cuenta · Todas" }));
+      await user.click(screen.getByRole("button", { name: "Cuenta Todas" }));
 
       const options = within(screen.getByRole("listbox", { name: "Cuenta" })).getAllByRole(
         "option",
@@ -688,12 +685,12 @@ describe("RadarPage", () => {
       const fetchMock = stubRadar();
       renderPage();
 
-      expect(screen.getByRole("button", { name: "Mercado · China" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Plataforma · Web" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Cuenta · Example Channel" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Formato · Artículo" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Fecha · 24 h" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Orden · Más pegaron" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mercado China" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Plataforma Web" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Cuenta Example Channel" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Formato Artículo" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Fecha 24 h" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Orden Más pegaron" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Solo los que pegaron (≥ 3×)" })).toHaveAttribute(
         "aria-pressed",
         "true",
@@ -711,9 +708,9 @@ describe("RadarPage", () => {
       stubRadar();
       renderPage();
 
-      expect(screen.getByRole("button", { name: "Mercado · Todos" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Fecha · 7 días" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Orden · Recientes" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Mercado Todos" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Fecha 7 días" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Orden Recientes" })).toBeInTheDocument();
       expect(tab(/^Nuevos/)).toHaveAttribute("aria-selected", "true");
       await screen.findAllByRole("article");
     });

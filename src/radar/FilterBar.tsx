@@ -118,7 +118,7 @@ export function FilterBar({ filters, onChange, total, accounts }: FilterBarProps
         onClick={() => {
           onChange({ ...filters, hitsOnly: !filters.hitsOnly });
         }}
-        className={`rounded-full px-3 py-1.5 font-sans text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-signal ${
+        className={`flex h-7 items-center rounded-full px-3 font-sans text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-signal ${
           filters.hitsOnly
             ? "fade-outline text-text shadow-ambient-signal [--fade-outline-color:var(--signal)]"
             : "border border-border bg-surface-hover text-text-muted"

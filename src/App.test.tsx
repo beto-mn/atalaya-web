@@ -79,6 +79,17 @@ describe("App", () => {
       );
     });
 
+    it("is as wide as its content, not as the whole content area", async () => {
+      renderApp();
+
+      const bar = await screen.findByRole("tablist", { name: "Secciones del radar" });
+
+      // A flex item of a row, so it shrinks to its tabs; it keeps its own height.
+      expect(bar.parentElement).toHaveClass("flex");
+      expect(bar).not.toHaveClass("w-full");
+      expect(bar).toHaveClass("h-13");
+    });
+
     it("draws the Todos section with the list icon", async () => {
       renderApp();
 

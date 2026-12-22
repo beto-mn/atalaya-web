@@ -92,11 +92,12 @@ export function FilterSelect({ name, value, options, onChange }: FilterSelectPro
 
   return (
     <div ref={root} className="relative">
+      {/* 28 px high, as the design: a fixed height, so the line height of the text does not add to it. */}
       <button
         ref={chip}
         type="button"
         // The two spans below are read without the space between them.
-        aria-label={`${name} · ${label}`}
+        aria-label={`${name} ${label}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -108,9 +109,9 @@ export function FilterSelect({ name, value, options, onChange }: FilterSelectPro
           }
         }}
         onKeyDown={onChipKeyDown}
-        className="flex items-center gap-1.5 rounded-full border border-border bg-surface-hover px-2.5 py-1.5 font-sans text-sm outline-none focus-visible:ring-2 focus-visible:ring-signal"
+        className="flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-hover px-[9px] font-sans text-sm outline-none focus-visible:ring-2 focus-visible:ring-signal"
       >
-        <span className="font-normal text-text-muted">{`${name} · `}</span>
+        <span className="font-normal text-text-muted">{name}</span>
         <span className="font-medium text-text">{label}</span>
         <ChevronDown size={14} aria-hidden="true" className="text-text-muted" />
       </button>

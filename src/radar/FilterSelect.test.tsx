@@ -29,7 +29,10 @@ describe("FilterSelect", () => {
   it("is a chip with the name and the selected option, and the menu closed", () => {
     const { chip } = renderSelect("mx");
 
-    expect(chip).toHaveAccessibleName("Mercado · México");
+    expect(chip).toHaveAccessibleName("Mercado México");
+    // The name and the value are two texts apart, with no separator, in a chip 28 px high.
+    expect(chip.textContent).toBe("MercadoMéxico");
+    expect(chip).toHaveClass("h-7");
     expect(chip).toHaveAttribute("aria-haspopup", "listbox");
     expect(chip).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
@@ -38,7 +41,7 @@ describe("FilterSelect", () => {
   it("shows a value that is not among the options as it is", () => {
     const { chip } = renderSelect("Cuenta Ejemplo");
 
-    expect(chip).toHaveAccessibleName("Mercado · Cuenta Ejemplo");
+    expect(chip).toHaveAccessibleName("Mercado Cuenta Ejemplo");
   });
 
   it("opens a listbox with the options, the selected one marked, and the focus inside", async () => {
