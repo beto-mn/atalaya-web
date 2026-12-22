@@ -1,4 +1,4 @@
-import type { ItemFormat, Market, Platform, RadarItemData } from "./types";
+import type { ItemFormat, ItemState, Market, Platform, RadarItemData } from "./types";
 
 const PLATFORM_NAMES: Record<Platform, string> = {
   youtube: "YouTube",
@@ -23,6 +23,12 @@ const FORMAT_NAMES: Record<ItemFormat, string> = {
   trend: "Tendencia",
 };
 
+const STATE_NAMES: Record<ItemState, string> = {
+  unreviewed: "Nuevo",
+  idea: "Idea",
+  discarded: "Descartado",
+};
+
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 // A hit is an item that got at least 3 times its account's average (core's threshold).
@@ -31,6 +37,18 @@ export const NO_VALUE = "—";
 
 export function platformName(platform: Platform): string {
   return PLATFORM_NAMES[platform];
+}
+
+export function marketName(market: Market): string {
+  return MARKET_NAMES[market];
+}
+
+export function formatName(format: ItemFormat): string {
+  return FORMAT_NAMES[format];
+}
+
+export function stateName(state: ItemState): string {
+  return STATE_NAMES[state];
 }
 
 // "YouTube · EE. UU.", or just "Instagram" when the item has no market.
@@ -76,6 +94,26 @@ export function formatMoment(iso: string, now: Date): string {
   return sameDay
     ? `hoy ${pad(moment.getHours())}:${pad(moment.getMinutes())}`
     : `${String(moment.getDate())} ${MONTHS[moment.getMonth()] ?? ""}`;
+}
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+// How long before `now` something happened: "hace 12 min", "hace 3 h", "hace 2 d". Under a
+// minute, and a moment that is ahead of the clock, say "hace un momento".
+export function formatAgo(iso: string, now: Date): string {
+  const elapsed = now.getTime() - new Date(iso).getTime();
+  if (elapsed < MINUTE_MS) {
+    return "hace un momento";
+  }
+  if (elapsed < HOUR_MS) {
+    return `hace ${String(Math.floor(elapsed / MINUTE_MS))} min`;
+  }
+  if (elapsed < DAY_MS) {
+    return `hace ${String(Math.floor(elapsed / HOUR_MS))} h`;
+  }
+  return `hace ${String(Math.floor(elapsed / DAY_MS))} d`;
 }
 
 // "Video largo · 12:48 · publicado 14 dic · leído hoy 07:02". A part the item lacks is left

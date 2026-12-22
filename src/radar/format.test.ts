@@ -5,6 +5,7 @@ import {
   describeOutlier,
   formatCount,
   formatDuration,
+  formatAgo,
   formatMoment,
   itemMeta,
   sourceLine,
@@ -62,6 +63,27 @@ describe("formatMoment", () => {
   it("does not take the same day of another month or year for today", () => {
     expect(formatMoment(new Date(2026, 10, 21, 7, 2).toISOString(), NOW)).toBe("21 nov");
     expect(formatMoment(new Date(2025, 11, 21, 7, 2).toISOString(), NOW)).toBe("21 dic");
+  });
+});
+
+describe("formatAgo", () => {
+  const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+
+  it.each([
+    [0.5, "hace un momento"],
+    [1, "hace 1 min"],
+    [59, "hace 59 min"],
+    [60, "hace 1 h"],
+    [180, "hace 3 h"],
+    [23 * 60 + 59, "hace 23 h"],
+    [24 * 60, "hace 1 d"],
+    [3 * 24 * 60 + 30, "hace 3 d"],
+  ])("says how long ago it was %s minutes before the clock", (minutes, text) => {
+    expect(formatAgo(ago(minutes), NOW)).toBe(text);
+  });
+
+  it("does not say a negative time for a moment ahead of the clock", () => {
+    expect(formatAgo(ago(-5), NOW)).toBe("hace un momento");
   });
 });
 
