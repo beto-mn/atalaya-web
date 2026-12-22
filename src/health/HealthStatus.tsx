@@ -1,4 +1,4 @@
-import { ApiError } from "../api/health";
+import { ApiError } from "../api/errors";
 import { useHealth } from "./useHealth";
 
 export function HealthStatus() {
