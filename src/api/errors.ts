@@ -4,11 +4,26 @@ export const UNKNOWN_ERROR_CODE = "unknown_error";
 
 export class ApiError extends Error {
   readonly errorCode: string;
+  // The HTTP status of the response, when the error comes from one.
+  readonly status: number | undefined;
 
-  constructor(errorCode: string) {
+  constructor(errorCode: string, status?: number) {
     super(`Request failed with error code ${errorCode}`);
     this.name = "ApiError";
     this.errorCode = errorCode;
+    this.status = status;
+  }
+}
+
+// `POST /api/radar/items` answers 409 when the link is already in the radar, and says which item
+// has it.
+export class DuplicateItemError extends ApiError {
+  readonly existingId: string;
+
+  constructor(existingId: string) {
+    super("duplicate", 409);
+    this.name = "DuplicateItemError";
+    this.existingId = existingId;
   }
 }
 
