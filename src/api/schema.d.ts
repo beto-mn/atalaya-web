@@ -21,10 +21,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/radar/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Items */
+        get: operations["get_items_api_radar_items_get"];
+        put?: never;
+        /** Post Item */
+        post: operations["post_item_api_radar_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/radar/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Item */
+        patch: operations["patch_item_api_radar_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/radar/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Sources */
+        get: operations["get_sources_api_radar_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** DuplicateError */
+        DuplicateError: {
+            /**
+             * Error Code
+             * @constant
+             */
+            error_code: "duplicate";
+            /** Existing Id */
+            existing_id: string;
+        };
+        /** ErrorResponse */
+        ErrorResponse: {
+            /** Error Code */
+            error_code: string;
+        };
         /** Health */
         Health: {
             /**
@@ -34,7 +101,152 @@ export interface components {
             status: "ok";
             /** Version */
             version: string;
+            /**
+             * Database
+             * @enum {string}
+             */
+            database: "ok" | "unavailable";
         };
+        /** @enum {string} */
+        ItemFormat: "long_video" | "short" | "article" | "podcast" | "post" | "carousel" | "trend";
+        /** @enum {string} */
+        ItemState: "unreviewed" | "idea" | "discarded";
+        /** @enum {string} */
+        LastStatus: "ok" | "error" | "never";
+        /** ManualCapture */
+        ManualCapture: {
+            /** Url */
+            url: string;
+            platform: components["schemas"]["ManualPlatform"];
+            /** Note */
+            note?: string | null;
+        };
+        /** @enum {string} */
+        ManualPlatform: "instagram" | "tiktok" | "linkedin" | "x" | "creative_center";
+        /** @enum {string} */
+        Market: "us" | "cn" | "mx";
+        /** Metrics */
+        Metrics: {
+            /** Views */
+            views: number | null;
+            /** Likes */
+            likes: number | null;
+            /** Comments */
+            comments: number | null;
+            /** Read At */
+            read_at: string | null;
+        };
+        /** @enum {string} */
+        Platform: "youtube" | "web" | "google_trends" | "instagram" | "tiktok" | "linkedin" | "x" | "creative_center";
+        /** RadarItem */
+        RadarItem: {
+            /** Id */
+            id: string;
+            /** Source Id */
+            source_id: string;
+            platform: components["schemas"]["Platform"];
+            market: components["schemas"]["Market"] | null;
+            /** Account */
+            account: string | null;
+            /** Url */
+            url: string;
+            /** Title */
+            title: string | null;
+            /** Excerpt */
+            excerpt: string | null;
+            format: components["schemas"]["ItemFormat"] | null;
+            /** Approx Traffic */
+            approx_traffic: string | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Language */
+            language: string | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Captured At
+             * Format: date-time
+             */
+            captured_at: string;
+            metrics: components["schemas"]["Metrics"];
+            /** Outlier Ratio */
+            outlier_ratio: number | null;
+            /** Priority Score */
+            priority_score: number | null;
+            /**
+             * Priority Status
+             * @enum {string}
+             */
+            priority_status: "ok" | "no_performance_data" | "pending_judgment";
+            /** Priority Reason */
+            priority_reason: string | null;
+            /** Relevance */
+            relevance: number | null;
+            /** Pillar */
+            pillar: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "auto" | "manual";
+            /** Note */
+            note: string | null;
+            state: components["schemas"]["ItemState"];
+        };
+        /** RadarItemPage */
+        RadarItemPage: {
+            /** Items */
+            items: components["schemas"]["RadarItem"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * RadarItemUpdate
+         * @description `state`, `note` or both. An empty or `null` note erases it.
+         */
+        RadarItemUpdate: {
+            state?: components["schemas"]["ItemState"];
+            /** Note */
+            note?: string | null;
+        };
+        /** RadarSource */
+        RadarSource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["SourceKind"];
+            market: components["schemas"]["Market"] | null;
+            platform: components["schemas"]["SourcePlatform"] | null;
+            /** Account */
+            account: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            last_status: components["schemas"]["LastStatus"];
+            /** Error Code */
+            error_code: string | null;
+        };
+        /** @enum {string} */
+        Sort: "recent" | "hits" | "priority";
+        /**
+         * SourceKind
+         * @enum {string}
+         */
+        SourceKind: "rss" | "youtube" | "trends" | "manual";
+        /** @enum {string} */
+        SourcePlatform: "web" | "youtube" | "google_trends";
+        /** SourcesUnavailable */
+        SourcesUnavailable: {
+            /**
+             * Error Code
+             * @enum {string}
+             */
+            error_code: "sources_missing" | "sources_invalid";
+        };
+        /** Format: date-time */
+        UtcDatetime: string;
     };
     responses: never;
     parameters: never;
@@ -60,6 +272,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    get_items_api_radar_items_get: {
+        parameters: {
+            query?: {
+                market?: components["schemas"]["Market"] | null;
+                platform?: components["schemas"]["Platform"] | null;
+                account?: string | null;
+                format?: components["schemas"]["ItemFormat"] | null;
+                state?: components["schemas"]["ItemState"] | null;
+                since?: components["schemas"]["UtcDatetime"] | null;
+                hits_only?: boolean;
+                sort?: components["schemas"]["Sort"];
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarItemPage"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_item_api_radar_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualCapture"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarItem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateError"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    patch_item_api_radar_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RadarItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarItem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_sources_api_radar_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadarSource"][];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcesUnavailable"];
                 };
             };
         };
