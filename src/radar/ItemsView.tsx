@@ -1,6 +1,9 @@
+import { useEffect, useRef } from "react";
+
 import type { Clock } from "./clock";
 import { EmptyState } from "./EmptyState";
 import { FilterBar } from "./FilterBar";
+import { HighlightTag } from "./HighlightTag";
 import {
   clearFilters,
   hasActiveFilters,
@@ -125,6 +128,8 @@ interface ItemsViewProps {
   // The accounts of the sources, for the Cuenta filter.
   accounts: readonly string[];
   clock: Clock;
+  // The item "Ver elemento" pointed to: the list scrolls to it and draws it highlighted.
+  highlightedId: string | null;
 }
 
 // The filters and the list of one section, with its states: loading, error, empty, with data
@@ -136,11 +141,20 @@ export function ItemsView({
   sources,
   accounts,
   clock,
+  highlightedId,
 }: ItemsViewProps) {
   const items = useRadarItems(queryOf(filters, section), clock);
   const list = items.data?.items ?? [];
   const actions = useRadarActions(list);
   const now = clock();
+  const highlightedRow = useRef<HTMLLIElement>(null);
+  const highlightedShown = list.some((item) => item.id === highlightedId);
+
+  useEffect(() => {
+    if (highlightedShown) {
+      highlightedRow.current?.scrollIntoView({ block: "center" });
+    }
+  }, [highlightedId, highlightedShown]);
 
   function body() {
     if (items.data === undefined) {
@@ -170,10 +184,16 @@ export function ItemsView({
       <>
         <ul className="flex flex-col gap-2">
           {list.map((item) => (
-            <li key={item.id} className="flex flex-col gap-2">
+            <li
+              key={item.id}
+              ref={item.id === highlightedId ? highlightedRow : undefined}
+              className="flex flex-col gap-2"
+            >
+              {item.id === highlightedId && <HighlightTag />}
               <RadarItem
                 item={item}
                 now={now}
+                highlighted={item.id === highlightedId}
                 actions={{
                   onSaveIdea: actions.openIdeaEditor,
                   onDiscard: actions.discard,

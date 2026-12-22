@@ -1,3 +1,7 @@
+import { useMemo, useState } from "react";
+
+import { ApiError } from "../api/errors";
+import { CaptureModal } from "./capture/CaptureModal";
 import { systemClock, type Clock } from "./clock";
 import { accountsOf } from "./sourceStatus";
 import { ItemsView } from "./ItemsView";
@@ -12,10 +16,19 @@ import {
 import { SectionBar } from "./SectionBar";
 import { SourceStrip } from "./SourceStrip";
 import { SourcesView } from "./SourcesView";
+import { Toast, type ToastData } from "./Toast";
 import { useRadarCounts, type RadarCounts } from "./useRadarCounts";
 import { useRadarFilters } from "./useRadarFilters";
 import { useRadarItems } from "./useRadarItems";
 import { useRadarSources } from "./useRadarSources";
+import { useRevealItem } from "./useRevealItem";
+
+const CAPTURED_TOAST: ToastData = {
+  tone: "success",
+  message: "Link capturado · aparece en Nuevos",
+};
+const NOT_FOUND_TOAST: ToastData = { tone: "error", message: "No se encontró el elemento" };
+const REVEAL_FAILED_TOAST: ToastData = { tone: "error", message: "No se pudo abrir el elemento." };
 
 const EYEBROW = "RADAR DE CONTENIDO";
 const SECTION_NOUNS: Record<ListSection, string> = {
@@ -50,6 +63,10 @@ function eyebrowText(
 // The clock is the one the requests and the dates of the rows read.
 export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
   const [filters, setFilters] = useRadarFilters();
+  const [capturing, setCapturing] = useState(false);
+  // The item "Ver elemento" asks to show, until the filters change.
+  const [revealId, setRevealId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<ToastData | null>(null);
   const counts = useRadarCounts(filters, clock);
   const sources = useRadarSources();
   const { section } = filters;
@@ -63,6 +80,39 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
     emptyByFilters,
   );
 
+  // The list "Ver elemento" shows the item in: every section, no filter and any date.
+  const allQuery = useMemo(() => queryOf(filters, "all"), [filters]);
+  const allList = useRadarItems(allQuery, clock, revealId !== null);
+  useRevealItem({
+    id: revealId,
+    query: allQuery,
+    items: allList.data?.items,
+    onFailed: (error) => {
+      setNotice(
+        error instanceof ApiError && error.status === 404 ? NOT_FOUND_TOAST : REVEAL_FAILED_TOAST,
+      );
+    },
+  });
+
+  // A change of the view lets go of the highlighted item.
+  function changeFilters(next: RadarFilters) {
+    setRevealId(null);
+    setFilters(next);
+  }
+
+  function onCaptured() {
+    setCapturing(false);
+    setNotice(CAPTURED_TOAST);
+  }
+
+  // Shows the item the link is already in: the section Todos with every filter and the date off.
+  function viewExisting(id: string) {
+    setCapturing(false);
+    setNotice(null);
+    setFilters({ ...clearFilters(filters), section: "all", datePreset: "all" });
+    setRevealId(id);
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1.5">
@@ -75,7 +125,11 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
         active={section}
         counts={counts}
         onSelect={(selected) => {
-          setFilters({ ...filters, section: selected });
+          changeFilters({ ...filters, section: selected });
+        }}
+        onCapture={() => {
+          setNotice(null);
+          setCapturing(true);
         }}
       />
       {section === "sources" ? (
@@ -87,19 +141,37 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
               sources={sources.data}
               now={clock()}
               onSeeSources={() => {
-                setFilters({ ...filters, section: "sources" });
+                changeFilters({ ...filters, section: "sources" });
               }}
             />
           )}
           <ItemsView
             filters={filters}
             section={section}
-            onFiltersChange={setFilters}
+            onFiltersChange={changeFilters}
             sources={sources.data}
             accounts={sources.data === undefined ? [] : accountsOf(sources.data)}
             clock={clock}
+            highlightedId={revealId}
           />
         </>
+      )}
+      {notice !== null && (
+        <Toast
+          toast={notice}
+          onClose={() => {
+            setNotice(null);
+          }}
+        />
+      )}
+      {capturing && (
+        <CaptureModal
+          onClose={() => {
+            setCapturing(false);
+          }}
+          onCaptured={onCaptured}
+          onViewExisting={viewExisting}
+        />
       )}
     </div>
   );

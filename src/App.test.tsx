@@ -112,12 +112,16 @@ describe("App", () => {
       expect(bar.closest(".bg-bg")).not.toBeNull();
     });
 
-    it("does not show the manual capture button", async () => {
+    it("has the Capturar link button in the bar, after the tabs and outside the tab list", async () => {
       renderApp();
 
-      await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const tablist = await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const button = screen.getByRole("button", { name: "Capturar link" });
 
-      expect(screen.queryByText(/Capturar link/)).not.toBeInTheDocument();
+      expect(tablist).not.toContainElement(button);
+      expect(button.parentElement).toBe(tablist.parentElement);
+      expect(button).toHaveClass("bg-action", "text-action-fg", "rounded-full");
+      expect(button.querySelector("svg")).toHaveClass("lucide-plus");
     });
   });
 });
