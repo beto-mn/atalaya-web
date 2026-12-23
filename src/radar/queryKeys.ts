@@ -6,4 +6,5 @@ export const radarKeys = {
   itemLists: ["radar", "items"] as const,
   items: (query: RadarQuery) => ["radar", "items", query] as const,
   sources: ["radar", "sources"] as const,
+  summary: ["radar", "summary"] as const,
 };
