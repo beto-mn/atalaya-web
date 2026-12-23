@@ -202,7 +202,7 @@ function Indicator({ shape, motion }: { shape: SidebarShape; motion: Motion }) {
             style={{
               ...span,
               background:
-                "linear-gradient(to bottom, transparent, var(--signal) 30% 70%, transparent)",
+                "linear-gradient(to bottom, var(--signal-transparent), var(--signal) 30% 70%, var(--signal-transparent))",
               boxShadow: "0 0 3px var(--signal), 0 0 11px var(--signal-glow)",
             }}
           />

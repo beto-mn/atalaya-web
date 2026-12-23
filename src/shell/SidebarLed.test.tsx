@@ -219,6 +219,10 @@ describe("SidebarLed", () => {
       expect(part(container, "travel")).not.toBeNull();
       expect(part(container, "travel")?.style.top).toBe("118px");
       expect(part(container, "travel")?.style.height).toBe("52px");
+      // The fade ends use the token, so the glow of the light does not turn gray in light mode.
+      expect(part(container, "travel")?.style.background).toBe(
+        "linear-gradient(to bottom, var(--signal-transparent), var(--signal) 30% 70%, var(--signal-transparent))",
+      );
       expect(inicio).toHaveClass("font-semibold");
 
       // 160 ms: the light enters the new tab, which is at 60 % with its LED at 50 %.
