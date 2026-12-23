@@ -11,16 +11,17 @@ Atalaya runs locally, on the owner's machine. At a high level, `atalaya-web` is 
 - **Data:** the app consumes the API exposed by `atalaya-core`. The browser only calls its own origin (`/api/...`), so there is no CORS.
 - **Types:** the API types in `src/api/schema.d.ts` are generated from the OpenAPI schema of core and committed, so the build does not need core running.
 
-The app opens on the content radar, the only module that exists: a floating sidebar with the modules (the rest are marked "Pronto" and cannot be opened) and the radar view, with a glass bar of sections, filters, the list of captured items and the status of the sources.
+The app opens on Inicio, the summary of the modules, or on the content radar when the URL carries any parameter of the radar (see [The URL](#the-url)). A floating sidebar opens Inicio and the radar; the other modules are marked "Pronto" and cannot be opened.
 
-- `src/App.tsx`: the shell. The sidebar and the content area, which paints the page background (the glass bar takes its tone from the first ancestor that does).
+- `src/App.tsx`: the shell. The sidebar and the content area, which paints the page background (the glass bar takes its tone from the first ancestor that does). It picks the first view from the URL and, with no router, goes to Inicio by clearing the radar's parameters from the URL.
+- `src/home/`: Inicio. `HomePage` asks for `GET /api/radar/summary` once and shows its states (loading, error with "Reintentar", empty with no captures, and with data). With data it draws the cards Por revisar, Pegaron · 7 días and Ideas (`SummaryCards`), the list "Lo que más pegó · 7 días" (`TopHits`, each row opens the original in another tab) and, only when a source failed or the sources file cannot be read, the red strip (`SourceAlert`). Each card and the strip open the radar with its filters, from the filters of `src/radar/`. Every figure is a field of the summary: the app adds nothing up from lists.
 - `src/radar/RadarPage.tsx`: the radar view. The glass bar has Nuevos, Ideas, Descartados and Todos, each with the number of items that meet the filters (one `GET /api/radar/items` per section, read from its `total`), and Fuentes. `ItemsView` has the filters, the list with its states (loading, error, empty with no captures, empty under the filters, with data and the end of the list) and the pagination: pages of 50 by cursor with "Cargar 50 más". `SourcesView` is the status of every source, and `SourceStrip` the warning over the list when a source failed.
-- `src/api/radar.ts`: the client of `GET /api/radar/items`, `PATCH /api/radar/items/{id}` and `GET /api/radar/sources`. It checks the shape of every response at runtime and reports core's `{"error_code": ...}` as an `ApiError`.
+- `src/api/radar.ts`: the client of `GET /api/radar/items`, `PATCH /api/radar/items/{id}`, `GET /api/radar/sources` and `GET /api/radar/summary`. It checks the shape of every response at runtime and reports core's `{"error_code": ...}` as an `ApiError`.
 - `src/radar/`: TanStack Query hooks (items by cursor, counts, sources, and an optimistic update of an item's state and note), the filters and order of the view, and the actions on an item: open the original in another tab, save as an idea (with an optional note, editable later from the item), discard and undo. A change shows at once and goes back, with a toast and "Reintentar", if core refuses.
 
 ### The URL
 
-The view lives in the URL query string, read and written with the browser's history API and no router, so a view can be shared or reloaded. A parameter that is missing or not valid gives its default.
+The view lives in the URL query string, read and written with the browser's history API and no router, so a view can be shared or reloaded. A parameter that is missing or not valid gives its default. A URL with any of the parameters below opens the radar; one with none opens Inicio, and going to Inicio clears them.
 
 | Parameter   | Values                                                                                       | Default           |
 | ----------- | -------------------------------------------------------------------------------------------- | ----------------- |
