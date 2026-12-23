@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { ApiError } from "../api/errors";
+import { PageHeader } from "../shell/PageHeader";
 import { CaptureModal } from "./capture/CaptureModal";
 import { systemClock, type Clock } from "./clock";
 import { accountsOf } from "./sourceStatus";
@@ -115,12 +116,10 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1.5">
-        <p className="font-sans text-xs font-semibold tracking-[1.4px] text-signal">
-          {eyebrowText(filters, counts, emptyByFilters ? unfiltered.data?.total : undefined)}
-        </p>
-        <h1 className="font-display text-2xl text-text">Radar de contenido</h1>
-      </header>
+      <PageHeader
+        eyebrow={eyebrowText(filters, counts, emptyByFilters ? unfiltered.data?.total : undefined)}
+        title="Radar de contenido"
+      />
       <SectionBar
         active={section}
         counts={counts}
