@@ -3,8 +3,9 @@ import { Radar } from "lucide-react";
 import { EmptyState } from "../radar/EmptyState";
 import { systemClock, type Clock } from "../radar/clock";
 import { parseFilters, type RadarFilters, withSection } from "../radar/filters";
+import { formatEyebrowDay } from "../radar/format";
 import { SkeletonList } from "../radar/SkeletonList";
-import { HomeHeader } from "./HomeHeader";
+import { PageHeader } from "../shell/PageHeader";
 import { PillButton } from "./PillButton";
 import { SourceAlert } from "./SourceAlert";
 import { SummaryCards } from "./SummaryCards";
@@ -98,7 +99,7 @@ export function HomePage({ clock = systemClock, onOpenRadar }: HomePageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <HomeHeader now={now} />
+      <PageHeader eyebrow={`ATALAYA · ${formatEyebrowDay(now)}`} title="Inicio" />
       {body()}
     </div>
   );
