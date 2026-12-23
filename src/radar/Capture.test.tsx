@@ -555,6 +555,22 @@ describe("the manual capture of a link", () => {
         expect(new URL(lastList?.[0] ?? "", "http://x").searchParams.has("since")).toBe(false);
       });
 
+      it("leaves Nuevos by priority for Todos by recent: the URL does not carry an order Todos does not offer", async () => {
+        const { core } = setUp({ capture: duplicate(LOADED.id) }, viewport);
+        const user = userEvent.setup();
+        await openForm(user);
+        await fillForm(user);
+        await submit(user);
+
+        await user.click(await inDialog().findByRole("button", { name: "Ver elemento" }));
+
+        await screen.findByText("Ya estaba en tu radar");
+        expect(window.location.search).toBe("?seccion=todos&fecha=todo");
+        expect(screen.getByRole("button", { name: "Orden Recientes" })).toBeInTheDocument();
+        const lastList = listGets(core).at(-1);
+        expect(new URL(lastList?.[0] ?? "", "http://x").searchParams.has("sort")).toBe(false);
+      });
+
       it("asks for the item by its id and shows it first, highlighted, when it is not in the page", async () => {
         const { core } = setUp(
           { capture: duplicate(NOT_LOADED.id), item: () => jsonResponse(NOT_LOADED) },

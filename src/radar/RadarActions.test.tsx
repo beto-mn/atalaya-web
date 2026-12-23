@@ -267,6 +267,61 @@ describe("the actions of an item", () => {
     });
   });
 
+  describe("on an item that is ranked", () => {
+    // What Nuevos shows for a judged item: the ring and the priority line are in the row.
+    const RANKED = radarItem({
+      priority_score: 30.4,
+      priority_status: "ok",
+      relevance: 0.8,
+      pillar: "Recetas rápidas",
+      priority_reason: "A dinner recipe that takes ten minutes.",
+    });
+
+    it("saves it as an idea with a note and keeps its ring", async () => {
+      const sent = setUp(RANKED, () => "accept");
+      const user = userEvent.setup();
+      await screen.findByRole("article");
+
+      await user.click(button("Guardar como idea"));
+      await user.type(screen.getByLabelText("Nota (opcional)"), "Use it as a hook");
+      await user.click(button("Guardar idea"));
+
+      await waitFor(() => {
+        expect(state()).toBe("idea");
+      });
+      expect(sent).toEqual([{ id: RANKED.id, body: { state: "idea", note: "Use it as a hook" } }]);
+      expect(within(row()).getByRole("img", { name: "Prioridad 30" })).toBeInTheDocument();
+    });
+
+    it("discards it, opens the original and undoes with the ring and the help in the row", async () => {
+      const sent = setUp(RANKED, () => "accept");
+      const user = userEvent.setup();
+      await screen.findByRole("article");
+      expect(within(row()).getByRole("link", { name: "Abrir el original" })).toHaveAttribute(
+        "href",
+        RANKED.url,
+      );
+
+      await user.click(button("Descartar"));
+      await waitFor(() => {
+        expect(state()).toBe("discarded");
+      });
+      await user.click(within(row()).getByRole("button", { name: "Deshacer" }));
+
+      await waitFor(() => {
+        expect(state()).toBe("unreviewed");
+      });
+      expect(sent.map((request) => request.body)).toEqual([
+        { state: "discarded" },
+        { state: "unreviewed" },
+      ]);
+      expect(within(row()).getByRole("img", { name: "Prioridad 30" })).toBeInTheDocument();
+      expect(
+        within(row()).getByRole("button", { name: "Cómo leer el puntaje" }),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe("when core refuses", () => {
     it("puts the item back, says so with the states, and Reintentar saves it", async () => {
       const sent = setUp(radarItem(), (attempt) => (attempt === 1 ? REFUSED() : "accept"));

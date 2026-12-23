@@ -5,7 +5,7 @@ import {
   MARKETS,
   oneOf,
   PLATFORMS,
-  SORTS,
+  sortsOf,
   type DatePreset,
   type ItemFormat,
   type Platform,
@@ -13,7 +13,7 @@ import {
 } from "./filters";
 import { formatName, marketName, platformName } from "./format";
 
-const SORT_NAMES = { recent: "Recientes", hits: "Más pegaron" } as const;
+const SORT_NAMES = { priority: "Puntaje", recent: "Recientes", hits: "Más pegaron" } as const;
 const DATE_NAMES: Record<DatePreset, string> = {
   "24h": "24 h",
   "7d": "7 días",
@@ -47,7 +47,6 @@ const MARKET_OPTIONS = withAll("Todos", MARKETS, marketName);
 const PLATFORM_OPTIONS = withAll("Todas", PLATFORMS, platformOption);
 const FORMAT_OPTIONS = withAll("Todos", FORMATS, formatOption);
 const DATE_OPTIONS = DATE_PRESETS.map((preset) => ({ value: preset, label: DATE_NAMES[preset] }));
-const SORT_OPTIONS = SORTS.map((sort) => ({ value: sort, label: SORT_NAMES[sort] }));
 
 interface FilterBarProps {
   filters: RadarFilters;
@@ -66,6 +65,7 @@ function itemsText(total: number | undefined): string {
 }
 
 export function FilterBar({ filters, onChange, total, accounts }: FilterBarProps) {
+  const sorts = sortsOf(filters.section);
   const accountOptions: SelectOption[] = [
     { value: "", label: "Todas" },
     ...accounts.map((account) => ({ value: account, label: account })),
@@ -131,9 +131,9 @@ export function FilterBar({ filters, onChange, total, accounts }: FilterBarProps
       <FilterSelect
         name="Orden"
         value={filters.sort}
-        options={SORT_OPTIONS}
+        options={sorts.map((sort) => ({ value: sort, label: SORT_NAMES[sort] }))}
         onChange={(value) => {
-          onChange({ ...filters, sort: oneOf(SORTS, value) ?? filters.sort });
+          onChange({ ...filters, sort: oneOf(sorts, value) ?? filters.sort });
         }}
       />
     </div>

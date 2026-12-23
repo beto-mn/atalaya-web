@@ -8,9 +8,10 @@ import { accountsOf } from "./sourceStatus";
 import { ItemsView } from "./ItemsView";
 import {
   clearFilters,
-  DEFAULT_SORT,
+  defaultSortOf,
   hasActiveFilters,
   queryOf,
+  withSection,
   type ListSection,
   type RadarFilters,
 } from "./filters";
@@ -75,8 +76,9 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
   // the total that "Limpiar filtros" would show.
   const emptyByFilters =
     section !== "sources" && counts[section] === 0 && hasActiveFilters(filters);
+  const listSection = section === "sources" ? "new" : section;
   const unfiltered = useRadarItems(
-    queryOf(clearFilters(filters), section === "sources" ? "new" : section, DEFAULT_SORT),
+    queryOf(clearFilters(filters), listSection, defaultSortOf(listSection)),
     clock,
     emptyByFilters,
   );
@@ -110,7 +112,7 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
   function viewExisting(id: string) {
     setCapturing(false);
     setNotice(null);
-    setFilters({ ...clearFilters(filters), section: "all", datePreset: "all" });
+    setFilters(withSection({ ...clearFilters(filters), datePreset: "all" }, "all"));
     setRevealId(id);
   }
 
@@ -124,7 +126,7 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
         active={section}
         counts={counts}
         onSelect={(selected) => {
-          changeFilters({ ...filters, section: selected });
+          changeFilters(withSection(filters, selected));
         }}
         onCapture={() => {
           setNotice(null);
@@ -140,7 +142,7 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
               sources={sources.data}
               now={clock()}
               onSeeSources={() => {
-                changeFilters({ ...filters, section: "sources" });
+                changeFilters(withSection(filters, "sources"));
               }}
             />
           )}

@@ -21,6 +21,6 @@
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src"],
-  "exclude": ["src/components/liquid-glass"],
+  "exclude": ["src/components/liquid-glass", "src/components/evilcharts"],
   "references": [{ "path": "./tsconfig.vendor.json" }]
 }
