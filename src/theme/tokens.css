@@ -17,6 +17,7 @@
   --action-glow: #bc6cff66;
   --signal: #00f0ff;
   --signal-glow: #00f0ff99;
+  --signal-transparent: #00f0ff00;
   --success: #3ddc97;
   --success-soft: #3ddc971a;
   --warning: #ffb86b;
@@ -70,6 +71,7 @@
   --action-glow: #bc6cff40;
   --signal: #007a82;
   --signal-glow: #007a8266;
+  --signal-transparent: #007a8200;
   --success: #1a7f4b;
   --success-soft: #1a7f4b14;
   --warning: #9a6700;

@@ -16,11 +16,15 @@ import { renderWithClient } from "./radar/testRender";
 // A URL with a parameter of the radar opens the radar; one without them opens Inicio.
 const RADAR_URL = "/?sort=recent";
 
+// The header of both views carries the API status, which asks `GET /api/health`.
+const HEALTH_OK = { status: "ok", version: "0.1.0", database: "ok" };
+
 function renderApp(url = "/") {
   window.history.replaceState(null, "", url);
   stubCore({
     items: () => radarPage([radarItem()], null, 1),
     sources: () => [manualSource(), radarSource()],
+    health: () => HEALTH_OK,
     summary: () =>
       radarSummary({
         sources: {
@@ -252,6 +256,7 @@ describe("App", () => {
       const fetchMock = stubCore({
         items: () => radarPage([radarItem()], null, 1),
         sources: () => [manualSource(), radarSource()],
+        health: () => HEALTH_OK,
         summary: () => radarSummary(),
       });
       window.history.replaceState(null, "", "/");

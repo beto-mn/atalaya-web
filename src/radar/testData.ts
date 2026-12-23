@@ -176,6 +176,8 @@ interface CoreHandlers {
   items?: (params: URLSearchParams) => unknown;
   sources?: () => unknown;
   summary?: () => unknown;
+  // The body (or the response) for a `GET /api/health`.
+  health?: () => unknown;
   // The response to a `PATCH /api/radar/items/{id}`, from the item id and the JSON it sent.
   patch?: (id: string, body: unknown) => Response | Promise<Response>;
   // The response to a `POST /api/radar/items` (a manual capture), from the JSON it sent.
@@ -202,6 +204,9 @@ export function stubCore(handlers: CoreHandlers) {
     }
     if (method === "GET" && pathname === "/api/radar/summary" && handlers.summary) {
       return Promise.resolve(asResponse(handlers.summary()));
+    }
+    if (method === "GET" && pathname === "/api/health" && handlers.health) {
+      return Promise.resolve(asResponse(handlers.health()));
     }
     if (method === "POST" && pathname === "/api/radar/items" && handlers.capture) {
       const body: unknown = JSON.parse(init?.body as string);

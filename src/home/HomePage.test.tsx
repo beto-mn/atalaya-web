@@ -29,9 +29,16 @@ function summaryWith(overrides: Partial<RadarSummary> = {}): RadarSummary {
   };
 }
 
+// The header of Inicio carries the API status, which asks `GET /api/health`.
+const HEALTH_OK = { status: "ok", version: "0.1.0", database: "ok" };
+
 function stubSummary(summary: () => unknown = () => summaryWith()) {
-  return stubCore({ summary });
+  return stubCore({ summary, health: () => HEALTH_OK });
 }
+
+// The requests of the summary among those the fetch mock got.
+const summaryRequests = (fetchMock: ReturnType<typeof stubCore>) =>
+  fetchMock.mock.calls.filter(([url]) => url === "/api/radar/summary");
 
 function renderHome(onOpenRadar: (filters: RadarFilters) => void = vi.fn()) {
   renderWithClient(<HomePage clock={clock} onOpenRadar={onOpenRadar} />);
@@ -74,14 +81,25 @@ describe("HomePage", () => {
       expect(await screen.findByText("ATALAYA · MARTES 22 DIC")).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 1, name: "Inicio" })).toBeInTheDocument();
     });
+
+    it("has the API status and the theme toggle in the header, next to the title", async () => {
+      stubSummary();
+      renderHome();
+
+      const header = screen.getByRole("banner");
+      expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent("Inicio");
+      expect(await within(header).findByText("API · ok")).toBeInTheDocument();
+      expect(within(header).getByRole("button", { name: "Tema claro" })).toBeInTheDocument();
+      expect(within(header).getByRole("button", { name: "Tema oscuro" })).toBeInTheDocument();
+    });
   });
 
   describe("loading", () => {
     it("shows the skeleton with the header while the summary is on its way", () => {
-      stubCore({ summary: () => new Promise<Response>(() => undefined) });
+      stubCore({ summary: () => new Promise<Response>(() => undefined), health: () => HEALTH_OK });
       renderHome();
 
-      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("status", { name: "" })).toHaveAttribute("aria-busy", "true");
       expect(screen.getByText("Cargando…")).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 1, name: "Inicio" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Abrir radar" })).not.toBeInTheDocument();
@@ -107,7 +125,7 @@ describe("HomePage", () => {
 
       expect(await screen.findByRole("button", { name: "Abrir radar" })).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(summaryRequests(fetchMock)).toHaveLength(2);
     });
 
     it("is an error too when core answers a body that is not the summary", async () => {
@@ -162,7 +180,11 @@ describe("HomePage", () => {
 
       await screen.findByRole("button", { name: "Abrir radar" });
 
-      expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/radar/summary");
+      // The API status is the only other request, and it asks `/api/health`.
+      expect(summaryRequests(fetchMock)).toEqual([["/api/radar/summary"]]);
+      expect(fetchMock.mock.calls.filter(([url]) => url !== "/api/radar/summary")).toEqual([
+        ["/api/health", expect.objectContaining({})],
+      ]);
     });
 
     it("has the section header with Abrir radar", async () => {

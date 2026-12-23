@@ -22,8 +22,11 @@ function isHealth(body: unknown): body is Health {
   );
 }
 
+// How long to wait for core before giving up. A request that takes longer counts as no answer.
+export const HEALTH_TIMEOUT_MS = 5_000;
+
 export async function fetchHealth(): Promise<Health> {
-  const response = await fetch("/api/health");
+  const response = await fetch("/api/health", { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
   if (!response.ok) {
     throw new ApiError(await readErrorCode(response));
   }
