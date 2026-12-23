@@ -43,7 +43,7 @@ const GLASS_OPTICS: GlassOptics = {
 // `glass-edge` border with the inner `highlight` (0/1). Children of the bar, so the glass
 // does not remove them. The shadow sits at z -2, like the card's own, because an outer
 // shadow never paints inside its own box.
-function GlassEdge() {
+export function GlassEdge() {
   return (
     <>
       <span

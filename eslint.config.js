@@ -11,6 +11,7 @@ export default tseslint.config(
       "src/api/schema.d.ts",
       // Third-party code copied verbatim (MIT); it does not follow this repo's strict rules.
       "src/components/liquid-glass",
+      "src/components/evilcharts",
     ],
   },
   {

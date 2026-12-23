@@ -167,13 +167,13 @@ describe("RadarPage", () => {
       expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
     });
 
-    it("asks for the new items of the last 7 days, in the recent order, the first time", async () => {
+    it("asks for the new items of the last 7 days, by priority, the first time", async () => {
       const fetchMock = stubRadar();
       renderPage();
       await screen.findAllByRole("article");
 
       expect(fetchMock).toHaveBeenCalledWith(
-        `/api/radar/items?state=unreviewed&since=${encodeURIComponent(since(7 * DAY_MS))}`,
+        `/api/radar/items?state=unreviewed&since=${encodeURIComponent(since(7 * DAY_MS))}&sort=priority`,
       );
     });
 
@@ -524,7 +524,7 @@ describe("RadarPage", () => {
         "Cuenta Todas",
         "Formato Todos",
         "Fecha 7 días",
-        "Orden Recientes",
+        "Orden Puntaje",
       ]) {
         expect(screen.getByRole("button", { name })).toBeInTheDocument();
       }
@@ -556,7 +556,7 @@ describe("RadarPage", () => {
       ["Formato Todos", "Tendencia", "?format=trend", "format", "trend"],
       ["Formato Todos", "Post", "?format=post", "format", "post"],
       ["Formato Todos", "Video largo", "?format=long_video", "format", "long_video"],
-      ["Orden Recientes", "Más pegaron", "?sort=hits", "sort", "hits"],
+      ["Orden Puntaje", "Más pegaron", "?sort=hits", "sort", "hits"],
     ])("%s → %s writes %s and asks core for it", async (chip, option, search, param, value) => {
       const fetchMock = stubRadar();
       const user = userEvent.setup();
@@ -710,7 +710,7 @@ describe("RadarPage", () => {
 
       expect(screen.getByRole("button", { name: "Mercado Todos" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Fecha 7 días" })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Orden Recientes" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Orden Puntaje" })).toBeInTheDocument();
       expect(tab(/^Nuevos/)).toHaveAttribute("aria-selected", "true");
       await screen.findAllByRole("article");
     });

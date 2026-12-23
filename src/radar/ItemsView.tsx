@@ -13,8 +13,10 @@ import {
   type RadarFilters,
 } from "./filters";
 import { NoteEditor } from "./NoteEditor";
-import type { RadarSource } from "../api/radar";
-import { RadarItem } from "./RadarItem";
+import type { RadarItem as RadarItemFromCore, RadarSource } from "../api/radar";
+import { PriorityLine } from "./PriorityLine";
+import { RadarItem, type RadarItemPriority } from "./RadarItem";
+import { ScoreRing } from "./ScoreRing";
 import { summarizeSources } from "./sourceStatus";
 import { SkeletonList } from "./SkeletonList";
 import { Toast } from "./Toast";
@@ -80,6 +82,20 @@ function EmptyList({
       {emptyFilterText(filters)}
     </EmptyState>
   );
+}
+
+// Only Nuevos ranks its items, so only there does a row get the ring and the line.
+function priorityOf(item: RadarItemFromCore): RadarItemPriority {
+  return {
+    ring: <ScoreRing status={item.priority_status} score={item.priority_score} />,
+    line: (
+      <PriorityLine
+        status={item.priority_status}
+        pillar={item.pillar}
+        reason={item.priority_reason}
+      />
+    ),
+  };
 }
 
 interface ListFooterProps {
@@ -194,6 +210,7 @@ export function ItemsView({
                 item={item}
                 now={now}
                 highlighted={item.id === highlightedId}
+                priority={section === "new" ? priorityOf(item) : undefined}
                 actions={{
                   onSaveIdea: actions.openIdeaEditor,
                   onDiscard: actions.discard,

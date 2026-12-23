@@ -8,14 +8,14 @@ describe("useRadarFilters", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("starts in Nuevos, the last 7 days and the recent order when the URL has none", () => {
+  it("starts in Nuevos, the last 7 days and the priority order when the URL has none", () => {
     const { result } = renderHook(() => useRadarFilters());
 
     expect(result.current[0]).toEqual({
       section: "new",
       datePreset: "7d",
       hitsOnly: false,
-      sort: "recent",
+      sort: "priority",
     });
   });
 
@@ -72,7 +72,7 @@ describe("useRadarFilters", () => {
     const { result } = renderHook(() => useRadarFilters());
 
     act(() => {
-      result.current[1]({ section: "new", datePreset: "7d", hitsOnly: false, sort: "recent" });
+      result.current[1]({ section: "new", datePreset: "7d", hitsOnly: false, sort: "priority" });
     });
 
     expect(window.location.search).toBe("");
@@ -80,7 +80,7 @@ describe("useRadarFilters", () => {
       section: "new",
       datePreset: "7d",
       hitsOnly: false,
-      sort: "recent",
+      sort: "priority",
     });
   });
 
@@ -94,7 +94,7 @@ describe("useRadarFilters", () => {
         market: "cn",
         datePreset: "7d",
         hitsOnly: false,
-        sort: "recent",
+        sort: "priority",
       });
     });
 

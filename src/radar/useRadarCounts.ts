@@ -1,5 +1,5 @@
 import { systemClock, type Clock } from "./clock";
-import { DEFAULT_SORT, queryOf, type ListSection, type RadarFilters } from "./filters";
+import { defaultSortOf, queryOf, type ListSection, type RadarFilters } from "./filters";
 import { useRadarItems } from "./useRadarItems";
 
 // The count of a section: its total, or why there is none yet.
@@ -15,9 +15,9 @@ function countOf({ data, isError }: { data?: { total: number }; isError: boolean
 
 // The number of items of every list section under the filters of the view: the `total` of one
 // request per section. The list of the active section asks for the same query and shares its
-// result (the order does not change a total, so the counts always use the default one).
+// result (the order does not change a total, so the counts always use the default of the section).
 export function useRadarCounts(filters: RadarFilters, clock: Clock = systemClock): RadarCounts {
-  const countQuery = (section: ListSection) => queryOf(filters, section, DEFAULT_SORT);
+  const countQuery = (section: ListSection) => queryOf(filters, section, defaultSortOf(section));
   return {
     new: countOf(useRadarItems(countQuery("new"), clock)),
     ideas: countOf(useRadarItems(countQuery("ideas"), clock)),

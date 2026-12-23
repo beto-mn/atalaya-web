@@ -255,12 +255,13 @@ describe("useRadarCounts", () => {
     await waitFor(() => {
       expect(result.current).toEqual({ new: 138, ideas: 12, discarded: 92, all: 242 });
     });
-    // The order does not change a total, so every request has the default one.
+    // The order does not change a total, so every request has the default of its section:
+    // priority for Nuevos, the recent one (core's, not sent) for the rest.
     expect(fetchMock.mock.calls.map(([url]) => url).toSorted()).toEqual([
       "/api/radar/items?market=mx",
       "/api/radar/items?market=mx&state=discarded",
       "/api/radar/items?market=mx&state=idea",
-      "/api/radar/items?market=mx&state=unreviewed",
+      "/api/radar/items?market=mx&state=unreviewed&sort=priority",
     ]);
   });
 
@@ -283,11 +284,11 @@ describe("useRadarCounts", () => {
 
   it("shares the request with the list of the active section when the order is the same", async () => {
     const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(radarPage([], null, 3))));
-    const recent: RadarFilters = { ...FILTERS, sort: "recent" };
+    const priority: RadarFilters = { ...FILTERS, sort: "priority" };
 
     const { result } = renderWithClient(() => ({
-      counts: useRadarCounts(recent, clock),
-      list: useRadarItems(queryOf(recent, "new"), clock),
+      counts: useRadarCounts(priority, clock),
+      list: useRadarItems(queryOf(priority, "new"), clock),
     }));
 
     await waitFor(() => {
