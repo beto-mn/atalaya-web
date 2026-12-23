@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clearFilters,
+  defaultSortOf,
   hasActiveFilters,
   hasRadarParams,
   parseFilters,
@@ -10,6 +11,8 @@ import {
   serializeFilters,
   serializeRequest,
   sinceOf,
+  sortsOf,
+  withSection,
   type RadarFilters,
 } from "./filters";
 
@@ -17,7 +20,7 @@ const DEFAULTS: RadarFilters = {
   section: "new",
   datePreset: "7d",
   hitsOnly: false,
-  sort: "recent",
+  sort: "priority",
 };
 // A fixed instant, so the dates the tests expect do not depend on the machine's clock.
 const NOW = new Date("2026-12-22T15:30:00.000Z");
@@ -27,7 +30,7 @@ function parse(search: string) {
 }
 
 describe("parseFilters", () => {
-  it("opens in Nuevos, the last 7 days and the recent order when the URL has no parameters", () => {
+  it("opens in Nuevos, the last 7 days and the priority order when the URL has no parameters", () => {
     expect(parse("")).toEqual(DEFAULTS);
   });
 
@@ -93,12 +96,26 @@ describe("parseFilters", () => {
     expect(parse("hits_only=yes").hitsOnly).toBe(false);
   });
 
-  it("orders by recent when sort is missing or is not one the view offers", () => {
-    expect(parse("").sort).toBe("recent");
-    expect(parse("sort=bogus").sort).toBe("recent");
-    // Core has this order, the view does not offer it yet.
-    expect(parse("sort=priority").sort).toBe("recent");
+  it("orders Nuevos by priority when sort is missing or is not one the view offers", () => {
+    expect(parse("").sort).toBe("priority");
+    expect(parse("sort=bogus").sort).toBe("priority");
+    expect(parse("sort=").sort).toBe("priority");
   });
+
+  it("reads the order Nuevos offers", () => {
+    expect(parse("sort=priority").sort).toBe("priority");
+    expect(parse("sort=recent").sort).toBe("recent");
+    expect(parse("sort=hits").sort).toBe("hits");
+  });
+
+  it.each(["ideas", "descartados", "todos", "fuentes"])(
+    "orders %s by recent when sort is missing, and does not offer priority there",
+    (section) => {
+      expect(parse(`seccion=${section}`).sort).toBe("recent");
+      expect(parse(`seccion=${section}&sort=priority`).sort).toBe("recent");
+      expect(parse(`seccion=${section}&sort=hits`).sort).toBe("hits");
+    },
+  );
 });
 
 describe("hasRadarParams", () => {
@@ -119,6 +136,17 @@ describe("hasRadarParams", () => {
 describe("serializeFilters", () => {
   it("writes nothing for the defaults", () => {
     expect(serializeFilters(DEFAULTS).toString()).toBe("");
+  });
+
+  it("writes the order only when it is not the default of the section", () => {
+    expect(serializeFilters({ ...DEFAULTS, sort: "recent" }).toString()).toBe("sort=recent");
+    expect(serializeFilters({ ...DEFAULTS, sort: "hits" }).toString()).toBe("sort=hits");
+    expect(serializeFilters({ ...DEFAULTS, section: "ideas", sort: "recent" }).toString()).toBe(
+      "seccion=ideas",
+    );
+    expect(serializeFilters({ ...DEFAULTS, section: "all", sort: "hits" }).toString()).toBe(
+      "seccion=todos&sort=hits",
+    );
   });
 
   it("writes what is not the default", () => {
@@ -165,6 +193,12 @@ describe("serializeFilters", () => {
 
     expect(parse(search)).toEqual(filters);
   });
+
+  it.each(["priority", "recent", "hits"] as const)("gives back the %s order of Nuevos", (sort) => {
+    const filters: RadarFilters = { ...DEFAULTS, sort };
+
+    expect(parse(serializeFilters(filters).toString())).toEqual(filters);
+  });
 });
 
 describe("clearFilters", () => {
@@ -186,6 +220,53 @@ describe("clearFilters", () => {
       hitsOnly: false,
       sort: "hits",
     });
+  });
+});
+
+describe("defaultSortOf and sortsOf", () => {
+  it("opens Nuevos by priority and every other section by recent", () => {
+    expect(defaultSortOf("new")).toBe("priority");
+    for (const section of ["ideas", "discarded", "all", "sources"] as const) {
+      expect(defaultSortOf(section)).toBe("recent");
+    }
+  });
+
+  it("offers Puntaje only in Nuevos, first", () => {
+    expect(sortsOf("new")).toEqual(["priority", "recent", "hits"]);
+    for (const section of ["ideas", "discarded", "all", "sources"] as const) {
+      expect(sortsOf(section)).toEqual(["recent", "hits"]);
+    }
+  });
+});
+
+describe("withSection", () => {
+  it("opens Nuevos by priority when the order was not picked", () => {
+    const ideas: RadarFilters = { ...DEFAULTS, section: "ideas", sort: "recent" };
+
+    expect(withSection(ideas, "new").sort).toBe("priority");
+  });
+
+  it("falls to recent when it leaves Nuevos by priority", () => {
+    expect(withSection(DEFAULTS, "ideas")).toEqual({
+      ...DEFAULTS,
+      section: "ideas",
+      sort: "recent",
+    });
+    expect(withSection(DEFAULTS, "sources").sort).toBe("recent");
+  });
+
+  it("keeps an order that was picked when the new section offers it", () => {
+    const hits: RadarFilters = { ...DEFAULTS, section: "ideas", sort: "hits" };
+
+    expect(withSection(hits, "new").sort).toBe("hits");
+    expect(withSection(hits, "all").sort).toBe("hits");
+    expect(withSection({ ...DEFAULTS, sort: "recent" }, "ideas").sort).toBe("recent");
+  });
+
+  it("changes only the section and the order", () => {
+    const filters: RadarFilters = { ...DEFAULTS, market: "mx", hitsOnly: true, datePreset: "30d" };
+
+    expect(withSection(filters, "all")).toEqual({ ...filters, section: "all", sort: "recent" });
   });
 });
 
@@ -215,7 +296,7 @@ describe("queryOf", () => {
       market: "mx",
       datePreset: "7d",
       hitsOnly: true,
-      sort: "recent",
+      sort: "priority",
       state: "unreviewed",
     });
     expect(queryOf(filters, "ideas").state).toBe("idea");
@@ -227,7 +308,7 @@ describe("queryOf", () => {
     const filters: RadarFilters = { ...DEFAULTS, sort: "hits" };
 
     expect(queryOf(filters, "new").sort).toBe("hits");
-    expect(queryOf(filters, "new", "recent").sort).toBe("recent");
+    expect(queryOf(filters, "new", "priority").sort).toBe("priority");
   });
 });
 
@@ -277,5 +358,11 @@ describe("requestOf and serializeRequest", () => {
     const request = requestOf({ datePreset: "all", hitsOnly: false, sort: "recent" }, NOW);
 
     expect(serializeRequest(request).toString()).toBe("");
+  });
+
+  it("sends the priority order, which is not core's default", () => {
+    const request = requestOf({ datePreset: "all", hitsOnly: false, sort: "priority" }, NOW);
+
+    expect(serializeRequest(request).toString()).toBe("sort=priority");
   });
 });

@@ -176,10 +176,12 @@ describe("App", () => {
     it("is as wide as its content, not as the whole content area", async () => {
       renderApp(RADAR_URL);
 
-      const bar = await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const tablist = await screen.findByRole("tablist", { name: "Secciones del radar" });
 
-      // A flex item of a row, so it shrinks to its tabs; it keeps its own height.
-      expect(bar.parentElement).toHaveClass("flex");
+      // The glass bar holds the tabs and the capture button. A flex item of a row, so it shrinks
+      // to its content; it keeps its own height.
+      const bar = tablist.parentElement;
+      expect(bar?.parentElement).toHaveClass("flex");
       expect(bar).not.toHaveClass("w-full");
       expect(bar).toHaveClass("h-13");
     });
@@ -204,12 +206,16 @@ describe("App", () => {
       expect(bar.closest(".bg-bg")).not.toBeNull();
     });
 
-    it("does not show the manual capture button", async () => {
+    it("has the Capturar link button in the bar, after the tabs and outside the tab list", async () => {
       renderApp(RADAR_URL);
 
-      await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const tablist = await screen.findByRole("tablist", { name: "Secciones del radar" });
+      const button = screen.getByRole("button", { name: "Capturar link" });
 
-      expect(screen.queryByText(/Capturar link/)).not.toBeInTheDocument();
+      expect(tablist).not.toContainElement(button);
+      expect(button.parentElement).toBe(tablist.parentElement);
+      expect(button).toHaveClass("bg-action", "text-action-fg", "rounded-full");
+      expect(button.querySelector("svg")).toHaveClass("lucide-plus");
     });
   });
 

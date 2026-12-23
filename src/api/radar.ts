@@ -1,4 +1,10 @@
-import { ApiError, readErrorCode, readJson, UNKNOWN_ERROR_CODE } from "./errors";
+import {
+  ApiError,
+  DuplicateItemError,
+  readErrorCode,
+  readJson,
+  UNKNOWN_ERROR_CODE,
+} from "./errors";
 import { closedList } from "./closedList";
 import type { components } from "./schema";
 import {
@@ -16,6 +22,9 @@ export type RadarItem = Schemas["RadarItem"];
 export type RadarItemPage = Schemas["RadarItemPage"];
 export type RadarItemChanges = Schemas["RadarItemUpdate"];
 export type RadarSource = Schemas["RadarSource"];
+export type ManualCapture = Schemas["ManualCapture"];
+export type ManualPlatform = Schemas["ManualPlatform"];
+type DuplicateError = Schemas["DuplicateError"];
 export type RadarSummary = Schemas["RadarSummary"];
 type Metrics = Schemas["Metrics"];
 type StateCounts = Schemas["StateCounts"];
@@ -34,6 +43,14 @@ const SOURCE_PLATFORMS = closedList<Schemas["SourcePlatform"]>()([
   "web",
   "youtube",
   "google_trends",
+]);
+// The platforms a link can be captured for by hand: the ones that have no API.
+export const MANUAL_PLATFORMS = closedList<ManualPlatform>()([
+  "instagram",
+  "tiktok",
+  "linkedin",
+  "x",
+  "creative_center",
 ]);
 const LAST_STATUSES = closedList<Schemas["LastStatus"]>()(["ok", "error", "never"]);
 const SUMMARY_SOURCES_STATUSES = closedList<SourcesSummary["status"]>()([
@@ -111,6 +128,11 @@ const isRadarItem = hasShape<RadarItem>({
   state: oneOf(STATES),
 });
 
+const isDuplicateError = hasShape<DuplicateError>({
+  error_code: oneOf(["duplicate"] as const),
+  existing_id: isString,
+});
+
 const isRadarItemPage = hasShape<RadarItemPage>({
   items: arrayOf(isRadarItem),
   next_cursor: nullable(isString),
@@ -130,6 +152,19 @@ const isRadarSources = arrayOf(
     error_code: nullable(isString),
   }),
 );
+
+async function readApiError(response: Response): Promise<ApiError> {
+  return new ApiError(await readErrorCode(response), response.status);
+}
+
+async function readBody<Body>(guard: Guard<Body>, response: Response): Promise<Body> {
+  const body = await readJson(response);
+  // Fail closed: a 2xx that is not the body core sends is reported, never shown.
+  if (!guard(body)) {
+    throw new ApiError(UNKNOWN_ERROR_CODE, response.status);
+  }
+  return body;
+}
 
 const isRadarSummary = hasShape<RadarSummary>({
   counts: hasShape<StateCounts>({ unreviewed: isNumber, idea: isNumber, discarded: isNumber }),
@@ -156,14 +191,9 @@ const isRadarSummary = hasShape<RadarSummary>({
 async function request<Body>(guard: Guard<Body>, ...args: Parameters<typeof fetch>): Promise<Body> {
   const response = await fetch(...args);
   if (!response.ok) {
-    throw new ApiError(await readErrorCode(response));
+    throw await readApiError(response);
   }
-  const body = await readJson(response);
-  // Fail closed: a 200 that is not the body core sends is reported, never shown.
-  if (!guard(body)) {
-    throw new ApiError(UNKNOWN_ERROR_CODE);
-  }
-  return body;
+  return readBody(guard, response);
 }
 
 // `cursor` is the `next_cursor` of the previous page, or null for the first one.
@@ -190,6 +220,32 @@ export function updateRadarItem(id: string, changes: RadarItemChanges): Promise<
 // Answers 503 with `sources_missing` or `sources_invalid` when core cannot read its sources file.
 export function fetchRadarSources(): Promise<RadarSource[]> {
   return request(isRadarSources, "/api/radar/sources");
+}
+
+// Answers 409 with the id of the item that has the link (`DuplicateItemError`) and 422 when the
+// URL or the platform are not valid. A 409 whose body is not core's duplicate body is an
+// `ApiError`, never taken for a duplicate.
+export async function captureRadarItem(capture: ManualCapture): Promise<RadarItem> {
+  const response = await fetch("/api/radar/items", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(capture),
+  });
+  if (!response.ok) {
+    if (response.status === 409) {
+      const body = await readJson(response.clone());
+      if (isDuplicateError(body)) {
+        throw new DuplicateItemError(body.existing_id);
+      }
+    }
+    throw await readApiError(response);
+  }
+  return readBody(isRadarItem, response);
+}
+
+// Answers 404 when the item does not exist.
+export function fetchRadarItem(id: string): Promise<RadarItem> {
+  return request(isRadarItem, `/api/radar/items/${encodeURIComponent(id)}`);
 }
 
 // The summary of the radar for Inicio, in one request. Unlike `fetchRadarSources`, it answers 200

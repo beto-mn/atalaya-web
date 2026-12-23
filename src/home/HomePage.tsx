@@ -2,7 +2,7 @@ import { Radar } from "lucide-react";
 
 import { EmptyState } from "../radar/EmptyState";
 import { systemClock, type Clock } from "../radar/clock";
-import { parseFilters, type RadarFilters } from "../radar/filters";
+import { parseFilters, type RadarFilters, withSection } from "../radar/filters";
 import { SkeletonList } from "../radar/SkeletonList";
 import { HomeHeader } from "./HomeHeader";
 import { PillButton } from "./PillButton";
@@ -20,15 +20,14 @@ interface HomePageProps {
 // What each link of Inicio opens, over the view's defaults. The two lists of the cards ask for
 // every date, so they hold the number the card shows; the hits keep the 7 days of the card.
 const DEFAULT_FILTERS = parseFilters(new URLSearchParams());
-const TO_REVIEW: RadarFilters = { ...DEFAULT_FILTERS, section: "new", datePreset: "all" };
-const IDEAS: RadarFilters = { ...DEFAULT_FILTERS, section: "ideas", datePreset: "all" };
+const TO_REVIEW: RadarFilters = { ...withSection(DEFAULT_FILTERS, "new"), datePreset: "all" };
+const IDEAS: RadarFilters = { ...withSection(DEFAULT_FILTERS, "ideas"), datePreset: "all" };
 const HITS: RadarFilters = {
-  ...DEFAULT_FILTERS,
-  section: "all",
+  ...withSection(DEFAULT_FILTERS, "all"),
   hitsOnly: true,
   datePreset: "7d",
 };
-const SOURCES: RadarFilters = { ...DEFAULT_FILTERS, section: "sources" };
+const SOURCES: RadarFilters = withSection(DEFAULT_FILTERS, "sources");
 
 // The first screen of Atalaya: a summary of each module. Today only the radar of content has one.
 export function HomePage({ clock = systemClock, onOpenRadar }: HomePageProps) {

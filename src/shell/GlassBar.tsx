@@ -8,6 +8,8 @@ import { shouldUseWebGlass } from "./capabilities";
 interface GlassBarProps {
   label: string;
   children: ReactNode;
+  // A button of the bar that is not one of its tabs: it goes after them, apart by a divider.
+  action?: ReactNode;
   // Forces the WebGL glass (`true`) or the CSS look (`false`). By default it follows the
   // browser: WebGL2 present and no request for reduced motion.
   glass?: boolean;
@@ -41,7 +43,7 @@ const GLASS_OPTICS: GlassOptics = {
 // `glass-edge` border with the inner `highlight` (0/1). Children of the bar, so the glass
 // does not remove them. The shadow sits at z -2, like the card's own, because an outer
 // shadow never paints inside its own box.
-function GlassEdge() {
+export function GlassEdge() {
   return (
     <>
       <span
@@ -81,9 +83,28 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
   tabs[move(current, tabs.length - 1)]?.focus();
 }
 
-export function GlassBar({ label, children, glass }: GlassBarProps) {
+export function GlassBar({ label, children, action, glass }: GlassBarProps) {
   const [detected] = useState(() => glass === undefined && shouldUseWebGlass());
-  const common = { role: "tablist", "aria-label": label, onKeyDown: moveFocus };
+  // The tab list is its own element, so the action is not one of the tabs.
+  const content = (
+    <>
+      <GlassEdge />
+      <div
+        role="tablist"
+        aria-label={label}
+        onKeyDown={moveFocus}
+        className="flex items-center gap-1"
+      >
+        {children}
+      </div>
+      {action !== undefined && (
+        <>
+          <span aria-hidden="true" data-part="divider" className="mx-1 h-6 w-px bg-border-strong" />
+          {action}
+        </>
+      )}
+    </>
+  );
 
   if (glass ?? detected) {
     return (
@@ -93,17 +114,10 @@ export function GlassBar({ label, children, glass }: GlassBarProps) {
         blur={GLASS_BLUR}
         optics={GLASS_OPTICS}
         className={`${SURFACE} ${WEBGL_GLASS}`}
-        {...common}
       >
-        <GlassEdge />
-        {children}
+        {content}
       </GlassCard>
     );
   }
-  return (
-    <div className={`${SURFACE} ${CSS_GLASS}`} {...common}>
-      <GlassEdge />
-      {children}
-    </div>
-  );
+  return <div className={`${SURFACE} ${CSS_GLASS}`}>{content}</div>;
 }

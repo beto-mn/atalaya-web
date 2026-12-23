@@ -61,6 +61,31 @@ export function radarArticle(overrides: Partial<RadarItem> = {}): RadarItem {
   });
 }
 
+// What `POST /api/radar/items` answers with: the item of a manual capture. It has only its link,
+// its platform and its note; everything else is null, the origin is manual and its judgment is
+// pending.
+export function manualItem(overrides: Partial<RadarItem> = {}): RadarItem {
+  return radarItem({
+    id: "7d1e9b3a5c2f4086a1b2c3d4e5f60718",
+    source_id: "manual",
+    platform: "instagram",
+    market: null,
+    account: null,
+    url: "https://www.example.com/p/abc123",
+    title: null,
+    excerpt: null,
+    format: null,
+    duration_s: null,
+    language: null,
+    published_at: null,
+    captured_at: "2026-12-22T10:00:00Z",
+    metrics: { views: null, likes: null, comments: null, read_at: null },
+    outlier_ratio: null,
+    origin: "manual",
+    ...overrides,
+  });
+}
+
 export function radarSource(overrides: Partial<RadarSource> = {}): RadarSource {
   return {
     id: "channel_example",
@@ -153,6 +178,10 @@ interface CoreHandlers {
   summary?: () => unknown;
   // The response to a `PATCH /api/radar/items/{id}`, from the item id and the JSON it sent.
   patch?: (id: string, body: unknown) => Response | Promise<Response>;
+  // The response to a `POST /api/radar/items` (a manual capture), from the JSON it sent.
+  capture?: (body: unknown) => Response | Promise<Response>;
+  // The response to a `GET /api/radar/items/{id}`, from the item id.
+  item?: (id: string) => Response | Promise<Response>;
 }
 
 function asResponse(body: unknown): Response {
@@ -174,7 +203,14 @@ export function stubCore(handlers: CoreHandlers) {
     if (method === "GET" && pathname === "/api/radar/summary" && handlers.summary) {
       return Promise.resolve(asResponse(handlers.summary()));
     }
+    if (method === "POST" && pathname === "/api/radar/items" && handlers.capture) {
+      const body: unknown = JSON.parse(init?.body as string);
+      return Promise.resolve(handlers.capture(body));
+    }
     const id = /^\/api\/radar\/items\/([^/]+)$/.exec(pathname)?.[1];
+    if (method === "GET" && id !== undefined && handlers.item) {
+      return Promise.resolve(handlers.item(id));
+    }
     if (method === "PATCH" && id !== undefined && handlers.patch) {
       const body: unknown = JSON.parse(init?.body as string);
       return Promise.resolve(handlers.patch(id, body));

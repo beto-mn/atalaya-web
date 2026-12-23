@@ -7,6 +7,7 @@ import { ApiError } from "../api/errors";
 import { queryOf, type RadarFilters, type RadarQuery } from "./filters";
 import {
   jsonResponse,
+  manualItem,
   NEXT_CURSOR,
   radarArticle,
   radarItem,
@@ -14,6 +15,7 @@ import {
   radarSource,
   stubFetch,
 } from "./testData";
+import { useCaptureRadarItem } from "./useCaptureRadarItem";
 import { useRadarCounts } from "./useRadarCounts";
 import { useRadarItems } from "./useRadarItems";
 import { useRadarSources } from "./useRadarSources";
@@ -142,6 +144,32 @@ describe("useRadarItems", () => {
     expect(fetchMock).toHaveBeenLastCalledWith("/api/radar/items?market=mx");
   });
 
+  it("lists an item once when two pages have it, at its first place", async () => {
+    stubFetch((url) =>
+      Promise.resolve(
+        url.includes("cursor=")
+          ? jsonResponse(radarPage([itemNumber(2), itemNumber(3)], null, 3))
+          : jsonResponse(radarPage([itemNumber(1), itemNumber(2)], NEXT_CURSOR, 3)),
+      ),
+    );
+    const { result } = renderWithClient(() => useRadarItems(NO_FILTERS));
+    await waitFor(() => {
+      expect(result.current.data?.items).toHaveLength(2);
+    });
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    await waitFor(() => {
+      expect(result.current.data?.items.map((item) => item.title)).toEqual([
+        "Example video 1",
+        "Example video 2",
+        "Example video 3",
+      ]);
+    });
+  });
+
   it("reports the error code when core refuses", async () => {
     stubFetch(() => Promise.resolve(jsonResponse({ error_code: "validation_error" }, 422)));
 
@@ -227,12 +255,13 @@ describe("useRadarCounts", () => {
     await waitFor(() => {
       expect(result.current).toEqual({ new: 138, ideas: 12, discarded: 92, all: 242 });
     });
-    // The order does not change a total, so every request has the default one.
+    // The order does not change a total, so every request has the default of its section:
+    // priority for Nuevos, the recent one (core's, not sent) for the rest.
     expect(fetchMock.mock.calls.map(([url]) => url).toSorted()).toEqual([
       "/api/radar/items?market=mx",
       "/api/radar/items?market=mx&state=discarded",
       "/api/radar/items?market=mx&state=idea",
-      "/api/radar/items?market=mx&state=unreviewed",
+      "/api/radar/items?market=mx&state=unreviewed&sort=priority",
     ]);
   });
 
@@ -255,11 +284,11 @@ describe("useRadarCounts", () => {
 
   it("shares the request with the list of the active section when the order is the same", async () => {
     const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(radarPage([], null, 3))));
-    const recent: RadarFilters = { ...FILTERS, sort: "recent" };
+    const priority: RadarFilters = { ...FILTERS, sort: "priority" };
 
     const { result } = renderWithClient(() => ({
-      counts: useRadarCounts(recent, clock),
-      list: useRadarItems(queryOf(recent, "new"), clock),
+      counts: useRadarCounts(priority, clock),
+      list: useRadarItems(queryOf(priority, "new"), clock),
     }));
 
     await waitFor(() => {
@@ -759,5 +788,133 @@ describe("useUpdateRadarItem", () => {
     await act(async () => {
       await answerPatch(jsonResponse({ error_code: "not_found" }, 404));
     });
+  });
+});
+
+describe("useCaptureRadarItem", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const NEW: RadarQuery = { ...NO_FILTERS, state: "unreviewed" };
+  const created = manualItem();
+  const LISTS: Record<string, RadarQuery> = {
+    unreviewed: NEW,
+    "no state": NO_FILTERS,
+    "same platform": { ...NEW, platform: "instagram" },
+    "recent date": { ...NEW, datePreset: "24h" },
+    "order by hits": { ...NEW, sort: "hits" },
+    "other platform": { ...NEW, platform: "youtube" },
+    market: { ...NEW, market: "mx" },
+    account: { ...NEW, account: "Example Channel" },
+    format: { ...NEW, format: "short" },
+    "hits only": { ...NEW, hitsOnly: true },
+    ideas: { ...NO_FILTERS, state: "idea" },
+    discarded: { ...NO_FILTERS, state: "discarded" },
+  };
+  const SHOWN = ["unreviewed", "no state", "same platform", "recent date", "order by hits"];
+  const NOT_SHOWN = [
+    "other platform",
+    "market",
+    "account",
+    "format",
+    "hits only",
+    "ideas",
+    "discarded",
+  ];
+
+  // Every list of the table is mounted and loaded with the same two items and a total of 40.
+  function renderLists(answer: () => Response | Promise<Response>) {
+    const fetchMock = stubFetch((_url, init) =>
+      init?.method === "POST"
+        ? Promise.resolve(answer())
+        : Promise.resolve(jsonResponse(radarPage([itemNumber(1), itemNumber(2)], NEXT_CURSOR, 40))),
+    );
+    const rendered = renderWithClient(() => {
+      const lists = Object.fromEntries(
+        Object.entries(LISTS).map(([name, query]) => [name, useRadarItems(query).data]),
+      );
+      return { lists, capture: useCaptureRadarItem() };
+    });
+    return { ...rendered, fetchMock };
+  }
+
+  const request = { url: created.url, platform: "instagram", note: "Hook idea." } as const;
+
+  it.each(SHOWN)("puts the new item first in the list '%s' and counts it", async (name) => {
+    const { result } = renderLists(() => jsonResponse(created, 201));
+    await waitFor(() => {
+      expect(Object.values(result.current.lists).every((data) => data !== undefined)).toBe(true);
+    });
+
+    await act(async () => {
+      await result.current.capture.mutateAsync(request);
+    });
+
+    await waitFor(() => {
+      const data = result.current.lists[name];
+      expect(data?.items.map((item) => item.id)).toEqual([
+        created.id,
+        itemNumber(1).id,
+        itemNumber(2).id,
+      ]);
+      expect(data?.total).toBe(41);
+    });
+  });
+
+  it.each(NOT_SHOWN)(
+    "leaves the list '%s' as it was, because it would not show the item",
+    async (name) => {
+      const { result } = renderLists(() => jsonResponse(created, 201));
+      await waitFor(() => {
+        expect(Object.values(result.current.lists).every((data) => data !== undefined)).toBe(true);
+      });
+
+      await act(async () => {
+        await result.current.capture.mutateAsync(request);
+      });
+
+      // The lists that show the item have it by now, so the ones that do not had their turn.
+      await waitFor(() => {
+        expect(result.current.lists.unreviewed?.total).toBe(41);
+      });
+      const data = result.current.lists[name];
+      expect(data?.items.map((item) => item.id)).toEqual([itemNumber(1).id, itemNumber(2).id]);
+      expect(data?.total).toBe(40);
+    },
+  );
+
+  it("does not ask for any list again, and keeps the item first", async () => {
+    const { result, fetchMock } = renderLists(() => jsonResponse(created, 201));
+    await waitFor(() => {
+      expect(Object.values(result.current.lists).every((data) => data !== undefined)).toBe(true);
+    });
+    const listRequests = fetchMock.mock.calls.length;
+
+    await act(async () => {
+      await result.current.capture.mutateAsync(request);
+    });
+
+    await waitFor(() => {
+      expect(result.current.lists.unreviewed?.items[0]?.id).toBe(created.id);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(listRequests + 1);
+  });
+
+  it("changes no list when core refuses, and reports the error", async () => {
+    const { result } = renderLists(() => jsonResponse({ error_code: "validation_error" }, 422));
+    await waitFor(() => {
+      expect(Object.values(result.current.lists).every((data) => data !== undefined)).toBe(true);
+    });
+
+    await act(async () => {
+      await result.current.capture.mutateAsync(request).catch(() => undefined);
+    });
+
+    await waitFor(() => {
+      expect(result.current.capture.error).toBeInstanceOf(ApiError);
+    });
+    expect(result.current.lists.unreviewed?.total).toBe(40);
+    expect(result.current.lists.unreviewed?.items).toHaveLength(2);
   });
 });

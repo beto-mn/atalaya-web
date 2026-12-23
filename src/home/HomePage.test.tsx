@@ -488,7 +488,8 @@ describe("HomePage", () => {
       return onOpenRadar;
     }
 
-    const DEFAULTS = { datePreset: "7d", hitsOnly: false, sort: "recent" } as const;
+    // Nuevos opens by priority and the other sections by the recent order, as the radar does.
+    const DEFAULTS = { datePreset: "7d", hitsOnly: false } as const;
 
     it("opens Nuevos with every date from Revisar", async () => {
       stubSummary();
@@ -498,6 +499,7 @@ describe("HomePage", () => {
       expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({
         ...DEFAULTS,
         section: "new",
+        sort: "priority",
         datePreset: "all",
       });
     });
@@ -510,6 +512,7 @@ describe("HomePage", () => {
       expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({
         ...DEFAULTS,
         section: "all",
+        sort: "recent",
         hitsOnly: true,
         datePreset: "7d",
       });
@@ -523,6 +526,7 @@ describe("HomePage", () => {
       expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({
         ...DEFAULTS,
         section: "ideas",
+        sort: "recent",
         datePreset: "all",
       });
     });
@@ -532,7 +536,11 @@ describe("HomePage", () => {
 
       const onOpenRadar = await click("Abrir radar");
 
-      expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, section: "new" });
+      expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({
+        ...DEFAULTS,
+        section: "new",
+        sort: "priority",
+      });
     });
 
     it("opens Fuentes from Ver fuentes", async () => {
@@ -540,7 +548,11 @@ describe("HomePage", () => {
 
       const onOpenRadar = await click("Ver fuentes →");
 
-      expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({ ...DEFAULTS, section: "sources" });
+      expect(onOpenRadar).toHaveBeenCalledExactlyOnceWith({
+        ...DEFAULTS,
+        section: "sources",
+        sort: "recent",
+      });
     });
   });
 });

@@ -30,19 +30,29 @@ export const FORMATS = closedList<ItemFormat>()([
 ]);
 export const STATES = closedList<ItemState>()(["unreviewed", "idea", "discarded"]);
 
-// The orders the radar view offers: a subset of core's `Sort`, on purpose. Core also has
-// `priority`; adding it to the view is one more value here.
-export const SORTS = ["recent", "hits"] as const satisfies readonly Schemas["Sort"][];
+// The orders of core's `Sort`, in the order the "Orden" menu lists them.
+export const SORTS = ["priority", "recent", "hits"] as const satisfies readonly Schemas["Sort"][];
 export type RadarSort = (typeof SORTS)[number];
 
-// What core does when `sort` is left out, so it is neither sent nor written in the URL.
-export const DEFAULT_SORT = "recent" satisfies RadarSort;
+// What core does when `sort` is left out of a request, so it is not sent.
+export const CORE_DEFAULT_SORT = "recent" satisfies RadarSort;
 
 // The sections of the glass bar. `new`, `ideas`, `discarded` and `all` list items; `sources`
 // shows the capture status of the sources and does not ask for items.
 export const SECTIONS = ["new", "ideas", "discarded", "all", "sources"] as const;
 export type Section = (typeof SECTIONS)[number];
 export type ListSection = Exclude<Section, "sources">;
+
+// Only Nuevos has a priority to order by, and it opens in that order; every other section opens
+// in the recent one. The URL writes `sort` only when it is not the default of the section.
+export function defaultSortOf(section: Section): RadarSort {
+  return section === "new" ? "priority" : "recent";
+}
+
+// The orders a section offers. A URL that asks for another one gets the default of the section.
+export function sortsOf(section: Section): readonly RadarSort[] {
+  return section === "new" ? SORTS : SORTS.filter((sort) => sort !== "priority");
+}
 
 // The state each list section asks core for; `all` asks for no state.
 export const SECTION_STATES: Record<ListSection, ItemState | undefined> = {
@@ -163,15 +173,16 @@ export function hasRadarParams(params: URLSearchParams): boolean {
 // the defaults instead of a request that core would reject.
 export function parseFilters(params: URLSearchParams): RadarFilters {
   const account = params.get("account");
+  const section = fromUrlValue(params, "seccion", SECTION_URL_VALUES, "new");
   return {
-    section: fromUrlValue(params, "seccion", SECTION_URL_VALUES, "new"),
+    section,
     market: pick(params, "market", MARKETS),
     platform: pick(params, "platform", PLATFORMS),
     account: account === null || account === "" ? undefined : account,
     format: pick(params, "format", FORMATS),
     datePreset: fromUrlValue(params, "fecha", DATE_URL_VALUES, DEFAULT_DATE_PRESET),
     hitsOnly: params.get("hits_only") === TRUE,
-    sort: pick(params, "sort", SORTS) ?? DEFAULT_SORT,
+    sort: pick(params, "sort", sortsOf(section)) ?? defaultSortOf(section),
   };
 }
 
@@ -190,7 +201,7 @@ export function serializeFilters(
     format: filters.format,
     fecha: DATE_URL_VALUES[filters.datePreset],
     hits_only: filters.hitsOnly ? TRUE : undefined,
-    sort: filters.sort === DEFAULT_SORT ? undefined : filters.sort,
+    sort: filters.sort === defaultSortOf(filters.section) ? undefined : filters.sort,
   };
   for (const name of URL_PARAMS) {
     params.delete(name);
@@ -200,6 +211,15 @@ export function serializeFilters(
     }
   }
   return params;
+}
+
+// Moves the view to a section. An order that the user picked (one that is not the default of the
+// section it leaves) stays when the new section offers it; any other order falls to the default
+// of the new section, so Nuevos always opens by priority unless the user chose otherwise.
+export function withSection(filters: RadarFilters, section: Section): RadarFilters {
+  const picked = filters.sort !== defaultSortOf(filters.section);
+  const keep = picked && sortsOf(section).includes(filters.sort);
+  return { ...filters, section, sort: keep ? filters.sort : defaultSortOf(section) };
 }
 
 // "Limpiar filtros": every filter and the date go back to their defaults. The section and the
@@ -283,7 +303,7 @@ export function serializeRequest(request: RadarRequest): URLSearchParams {
     state: request.state,
     since: request.since,
     hits_only: request.hitsOnly ? TRUE : undefined,
-    sort: request.sort === DEFAULT_SORT ? undefined : request.sort,
+    sort: request.sort === CORE_DEFAULT_SORT ? undefined : request.sort,
   };
   for (const name of REQUEST_PARAMS) {
     const value = values[name];
