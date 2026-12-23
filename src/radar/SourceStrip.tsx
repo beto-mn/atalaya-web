@@ -1,31 +1,13 @@
 import { TriangleAlert } from "lucide-react";
 
 import type { RadarSource } from "../api/radar";
-import { formatAgo, formatMoment } from "./format";
-import { sourcesCount, summarizeSources } from "./sourceStatus";
+import { formatMoment } from "./format";
+import { failureDetail, failureTitle, sourcesCount, summarizeSources } from "./sourceStatus";
 
 interface SourceStripProps {
   sources: readonly RadarSource[];
   now: Date;
   onSeeSources: () => void;
-}
-
-function failureTitle(failing: readonly RadarSource[]): string {
-  return `${sourcesCount(failing.length)} con error`;
-}
-
-function failureDetail(failing: readonly RadarSource[], now: Date): string {
-  const [first] = failing;
-  if (first === undefined) {
-    return "";
-  }
-  const count = failing.length;
-  const parts = [
-    count === 1 ? first.name : `${first.name} y ${String(count - 1)} más`,
-    first.error_code,
-    first.last_run_at === null ? null : formatAgo(first.last_run_at, now),
-  ];
-  return parts.filter((part) => part !== null).join(" · ");
 }
 
 // The strip above the list. It shows when a source failed, or when nothing was captured yet;
@@ -55,7 +37,7 @@ export function SourceStrip({ sources, now, onSeeSources }: SourceStripProps) {
     >
       <TriangleAlert size={16} aria-hidden="true" className="text-warning" />
       <span className="font-sans text-sm font-semibold text-text">
-        {failureTitle(summary.failing)}
+        {failureTitle(summary.failing.length)}
       </span>
       <span className="font-sans text-sm font-normal text-text-muted">
         {failureDetail(summary.failing, now)}

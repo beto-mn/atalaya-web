@@ -6,7 +6,12 @@ import { EmptyState } from "./EmptyState";
 import { FilterSelect, type SelectOption } from "./FilterSelect";
 import { NO_VALUE, formatMoment, sourceLine } from "./format";
 import { SkeletonList } from "./SkeletonList";
-import { capturedSources, sourcesCount, summarizeSources } from "./sourceStatus";
+import {
+  capturedSources,
+  SOURCES_CONFIG_TITLE,
+  sourcesCount,
+  summarizeSources,
+} from "./sourceStatus";
 import type { Clock } from "./clock";
 import { useRadarSources } from "./useRadarSources";
 
@@ -177,11 +182,7 @@ export function SourcesView({ clock }: { clock: Clock }) {
     return (
       <EmptyState
         tone="danger"
-        title={
-          isConfig
-            ? "No se pudo leer la configuración de fuentes"
-            : "No se pudieron cargar las fuentes"
-        }
+        title={isConfig ? SOURCES_CONFIG_TITLE : "No se pudieron cargar las fuentes"}
         action={{
           label: "Reintentar",
           onClick: () => {
