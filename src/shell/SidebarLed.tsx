@@ -35,7 +35,7 @@ interface Module {
 }
 
 const MODULES = [
-  { id: "home", label: "Inicio", icon: House, soon: true },
+  { id: "home", label: "Inicio", icon: House },
   { id: "radar", label: "Radar de contenido", icon: Radar },
   { id: "tech", label: "Tech Radar", icon: Cpu, soon: true },
   { id: "finance", label: "Finanzas", icon: Wallet, soon: true },
@@ -45,7 +45,7 @@ const MODULES = [
 
 export type ModuleId = (typeof MODULES)[number]["id"];
 // The modules that can be opened: the ones without `soon`.
-export type NavigableModuleId = "radar";
+export type NavigableModuleId = "home" | "radar";
 
 interface SidebarLedProps {
   activeId: ModuleId;

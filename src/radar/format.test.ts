@@ -6,6 +6,8 @@ import {
   formatCount,
   formatDuration,
   formatAgo,
+  formatDaysAgo,
+  formatEyebrowDay,
   formatMoment,
   itemMeta,
   sourceLine,
@@ -84,6 +86,34 @@ describe("formatAgo", () => {
 
   it("does not say a negative time for a moment ahead of the clock", () => {
     expect(formatAgo(ago(-5), NOW)).toBe("hace un momento");
+  });
+});
+
+describe("formatEyebrowDay", () => {
+  it("writes the weekday, the day and the month in capitals", () => {
+    expect(formatEyebrowDay(new Date(2026, 11, 21, 9, 30))).toBe("LUNES 21 DIC");
+    expect(formatEyebrowDay(new Date(2026, 0, 3, 23, 59))).toBe("SÁBADO 3 ENE");
+    expect(formatEyebrowDay(new Date(2026, 4, 6, 0, 0))).toBe("MIÉRCOLES 6 MAY");
+  });
+});
+
+describe("formatDaysAgo", () => {
+  const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+  const DAY = 24 * 60;
+
+  it.each([
+    [5, "hoy"],
+    [DAY - 1, "hoy"],
+    [DAY, "hace 1 día"],
+    [2 * DAY - 1, "hace 1 día"],
+    [2 * DAY, "hace 2 días"],
+    [7 * DAY, "hace 7 días"],
+  ])("says how many days ago it was %s minutes before the clock", (minutes, text) => {
+    expect(formatDaysAgo(ago(minutes), NOW)).toBe(text);
+  });
+
+  it("does not say a negative time for a moment ahead of the clock", () => {
+    expect(formatDaysAgo(ago(-5), NOW)).toBe("hoy");
   });
 });
 

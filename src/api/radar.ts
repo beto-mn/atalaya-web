@@ -25,7 +25,12 @@ export type RadarSource = Schemas["RadarSource"];
 export type ManualCapture = Schemas["ManualCapture"];
 export type ManualPlatform = Schemas["ManualPlatform"];
 type DuplicateError = Schemas["DuplicateError"];
+export type RadarSummary = Schemas["RadarSummary"];
 type Metrics = Schemas["Metrics"];
+type StateCounts = Schemas["StateCounts"];
+type LatestIdea = Schemas["LatestIdea"];
+type FailingSource = Schemas["FailingSource"];
+type SourcesSummary = Schemas["SourcesSummary"];
 
 const ORIGINS = closedList<RadarItem["origin"]>()(["auto", "manual"]);
 const PRIORITY_STATUSES = closedList<RadarItem["priority_status"]>()([
@@ -48,6 +53,11 @@ export const MANUAL_PLATFORMS = closedList<ManualPlatform>()([
   "creative_center",
 ]);
 const LAST_STATUSES = closedList<Schemas["LastStatus"]>()(["ok", "error", "never"]);
+const SUMMARY_SOURCES_STATUSES = closedList<SourcesSummary["status"]>()([
+  "ok",
+  "sources_missing",
+  "sources_invalid",
+]);
 
 // Runtime guards of the generated types. `Shape` asks for one guard per field of the type, so
 // the compiler fails when core adds, removes or changes a field and the guard is not updated.
@@ -156,6 +166,28 @@ async function readBody<Body>(guard: Guard<Body>, response: Response): Promise<B
   return body;
 }
 
+const isRadarSummary = hasShape<RadarSummary>({
+  counts: hasShape<StateCounts>({ unreviewed: isNumber, idea: isNumber, discarded: isNumber }),
+  unreviewed_today: isNumber,
+  hits_last_7_days: isNumber,
+  latest_idea: nullable(
+    hasShape<LatestIdea>({ id: isString, title: nullable(isString), note: nullable(isString) }),
+  ),
+  top_hits: arrayOf(isRadarItem),
+  sources: hasShape<SourcesSummary>({
+    status: oneOf(SUMMARY_SOURCES_STATUSES),
+    error_count: isNumber,
+    failing: arrayOf(
+      hasShape<FailingSource>({
+        id: isString,
+        name: isString,
+        error_code: nullable(isString),
+        last_run_at: nullable(isString),
+      }),
+    ),
+  }),
+});
+
 async function request<Body>(guard: Guard<Body>, ...args: Parameters<typeof fetch>): Promise<Body> {
   const response = await fetch(...args);
   if (!response.ok) {
@@ -214,4 +246,10 @@ export async function captureRadarItem(capture: ManualCapture): Promise<RadarIte
 // Answers 404 when the item does not exist.
 export function fetchRadarItem(id: string): Promise<RadarItem> {
   return request(isRadarItem, `/api/radar/items/${encodeURIComponent(id)}`);
+}
+
+// The summary of the radar for Inicio, in one request. Unlike `fetchRadarSources`, it answers 200
+// when the sources file cannot be read: that is `sources.status`.
+export function fetchRadarSummary(): Promise<RadarSummary> {
+  return request(isRadarSummary, "/api/radar/summary");
 }

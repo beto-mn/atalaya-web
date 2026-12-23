@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { RadarItem, RadarSource } from "../api/radar";
+import type { RadarItem, RadarSource, RadarSummary } from "../api/radar";
 
 // Test helpers for the radar. The bodies have the shape that `atalaya_core/api/radar.py`
 // serializes: datetimes as ISO text in UTC (`Z`), every field present and `null` when it has no
@@ -116,6 +116,43 @@ export function manualSource(): RadarSource {
   });
 }
 
+// The answer of `GET /api/radar/summary` for a radar that has data: `top_hits` are items with
+// `outlier_ratio` of 3.0 or more, from the highest ratio down (at most 4), and every source is fine.
+export function radarSummary(overrides: Partial<RadarSummary> = {}): RadarSummary {
+  return {
+    counts: { unreviewed: 138, idea: 12, discarded: 92 },
+    unreviewed_today: 24,
+    hits_last_7_days: 7,
+    latest_idea: {
+      id: "5d7e9f1a3b5c4d6e8f0a1b2c3d4e5f60",
+      title: "An example idea title",
+      note: "An example note for the idea.",
+    },
+    top_hits: [
+      radarItem({
+        id: "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        title: "The example hit",
+        url: "https://www.example.com/watch?v=hit1",
+        published_at: "2026-12-20T14:30:00Z",
+        outlier_ratio: 6.1,
+      }),
+      radarItem({
+        id: "b2c3d4e5f60718293a4b5c6d7e8f90a1",
+        platform: "web",
+        market: "mx",
+        account: "Example Feed",
+        title: "Another example hit",
+        url: "https://news.example.com/articles/hit2",
+        published_at: "2026-12-21T08:00:00Z",
+        outlier_ratio: 4.4,
+        state: "idea",
+      }),
+    ],
+    sources: { status: "ok", error_count: 0, failing: [] },
+    ...overrides,
+  };
+}
+
 export function radarPage(items: RadarItem[], nextCursor: string | null, total: number) {
   return { items, next_cursor: nextCursor, total };
 }
@@ -138,6 +175,7 @@ interface CoreHandlers {
   // The body (or the response) for a `GET /api/radar/items`, from its query string.
   items?: (params: URLSearchParams) => unknown;
   sources?: () => unknown;
+  summary?: () => unknown;
   // The body (or the response) for a `GET /api/health`.
   health?: () => unknown;
   // The response to a `PATCH /api/radar/items/{id}`, from the item id and the JSON it sent.
@@ -163,6 +201,9 @@ export function stubCore(handlers: CoreHandlers) {
     }
     if (method === "GET" && pathname === "/api/radar/sources" && handlers.sources) {
       return Promise.resolve(asResponse(handlers.sources()));
+    }
+    if (method === "GET" && pathname === "/api/radar/summary" && handlers.summary) {
+      return Promise.resolve(asResponse(handlers.summary()));
     }
     if (method === "GET" && pathname === "/api/health" && handlers.health) {
       return Promise.resolve(asResponse(handlers.health()));
