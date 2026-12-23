@@ -153,6 +153,12 @@ function fromUrlValue<Value extends string>(
   return found ?? fallback;
 }
 
+// Whether the URL carries any parameter of the view, whatever its value: the app opens the radar
+// for such a URL and Inicio for one without them.
+export function hasRadarParams(params: URLSearchParams): boolean {
+  return URL_PARAMS.some((name) => params.has(name));
+}
+
 // A value that is missing, empty or not valid is ignored, so a hand-edited or stale URL gives
 // the defaults instead of a request that core would reject.
 export function parseFilters(params: URLSearchParams): RadarFilters {

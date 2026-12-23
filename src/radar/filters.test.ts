@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   clearFilters,
   hasActiveFilters,
+  hasRadarParams,
   parseFilters,
   queryOf,
   requestOf,
@@ -97,6 +98,21 @@ describe("parseFilters", () => {
     expect(parse("sort=bogus").sort).toBe("recent");
     // Core has this order, the view does not offer it yet.
     expect(parse("sort=priority").sort).toBe("recent");
+  });
+});
+
+describe("hasRadarParams", () => {
+  it.each(["seccion", "fecha", "market", "platform", "account", "format", "hits_only", "sort"])(
+    "is true when the URL has %s, whatever its value",
+    (name) => {
+      expect(hasRadarParams(new URLSearchParams(`${name}=`))).toBe(true);
+      expect(hasRadarParams(new URLSearchParams(`${name}=not-a-value`))).toBe(true);
+    },
+  );
+
+  it("is false for a URL with no parameters or with parameters that are not the view's", () => {
+    expect(hasRadarParams(new URLSearchParams())).toBe(false);
+    expect(hasRadarParams(new URLSearchParams("utm_source=newsletter&cursor=abc"))).toBe(false);
   });
 });
 
