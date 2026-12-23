@@ -5,6 +5,7 @@ import { NO_VALUE, formatCount, itemMeta, sourceLine, stateName } from "./format
 import { OutlierBox } from "./OutlierBox";
 import { PlatformMark } from "./PlatformMark";
 import type { ItemState, RadarItemData } from "./types";
+import { isWebUrl } from "./webUrl";
 
 export interface RadarItemActions {
   onSaveIdea: (id: string) => void;
@@ -70,16 +71,6 @@ function IconButton({
       {children}
     </button>
   );
-}
-
-// A link from core is shown as a link only when it is a web link.
-function isWebUrl(url: string): boolean {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === "https:" || protocol === "http:";
-  } catch {
-    return false;
-  }
 }
 
 function Metric({ value, label }: { value: string; label: string }) {

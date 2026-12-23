@@ -29,10 +29,11 @@ const STATE_NAMES: Record<ItemState, string> = {
   discarded: "Descartado",
 };
 
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 // A hit is an item that got at least 3 times its account's average (core's threshold).
-const HIT_THRESHOLD = 3;
+export const HIT_THRESHOLD = 3;
 export const NO_VALUE = "—";
 
 export function platformName(platform: Platform): string {
@@ -96,6 +97,13 @@ export function formatMoment(iso: string, now: Date): string {
     : `${String(moment.getDate())} ${MONTHS[moment.getMonth()] ?? ""}`;
 }
 
+// "LUNES 15 DIC": the day of the eyebrow of Inicio.
+export function formatEyebrowDay(now: Date): string {
+  const weekday = WEEKDAYS[now.getDay()] ?? "";
+  const month = MONTHS[now.getMonth()] ?? "";
+  return `${weekday} ${String(now.getDate())} ${month}`.toUpperCase();
+}
+
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -114,6 +122,16 @@ export function formatAgo(iso: string, now: Date): string {
     return `hace ${String(Math.floor(elapsed / HOUR_MS))} h`;
   }
   return `hace ${String(Math.floor(elapsed / DAY_MS))} d`;
+}
+
+// How many whole days before `now` something happened, for the rows of Inicio: "hoy",
+// "hace 1 día", "hace 2 días". A moment that is ahead of the clock is "hoy" too.
+export function formatDaysAgo(iso: string, now: Date): string {
+  const days = Math.floor((now.getTime() - new Date(iso).getTime()) / DAY_MS);
+  if (days < 1) {
+    return "hoy";
+  }
+  return `hace ${String(days)} ${days === 1 ? "día" : "días"}`;
 }
 
 // "Video largo · 12:48 · publicado 14 dic · leído hoy 07:02". A part the item lacks is left

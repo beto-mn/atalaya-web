@@ -6,6 +6,7 @@ import {
   fetchRadarItem,
   fetchRadarItems,
   fetchRadarSources,
+  fetchRadarSummary,
   MANUAL_PLATFORMS,
   updateRadarItem,
   type RadarItem,
@@ -18,6 +19,7 @@ import {
   radarItem,
   radarPage,
   radarSource,
+  radarSummary,
   stubFetch,
 } from "../radar/testData";
 import type { RadarRequest } from "../radar/filters";
@@ -70,6 +72,37 @@ const WRONG_SOURCE_FIELDS = {
   last_status: "failed",
   error_code: 7,
 };
+
+// A value of the wrong type for each field of the summary and of its parts.
+const WRONG_SUMMARY_FIELDS = {
+  counts: "none",
+  unreviewed_today: "24",
+  hits_last_7_days: "7",
+  latest_idea: "none",
+  top_hits: {},
+  sources: "ok",
+};
+
+const WRONG_COUNTS_FIELDS = { unreviewed: "138", idea: "12", discarded: "92" };
+
+const WRONG_LATEST_IDEA_FIELDS = { id: 7, title: 7, note: 7 };
+
+const WRONG_SUMMARY_SOURCES_FIELDS = {
+  status: "unreadable",
+  error_count: "1",
+  failing: {},
+};
+
+const WRONG_FAILING_FIELDS = { id: 7, name: 7, error_code: 7, last_run_at: 7 };
+
+function failingSource() {
+  return {
+    id: "feed_broken",
+    name: "Example Feed",
+    error_code: "fetch_error",
+    last_run_at: "2026-12-22T06:00:00Z",
+  };
+}
 
 function without(record: object, field: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(record).filter(([name]) => name !== field));
@@ -477,6 +510,203 @@ describe("radar API client", () => {
       stubFetch(() => Promise.resolve(jsonResponse({ sources: [] })));
 
       expect(await errorCodeOf(fetchRadarSources())).toBe("unknown_error");
+    });
+  });
+
+  describe("fetchRadarSummary", () => {
+    it("asks for the summary in one request and returns it", async () => {
+      const summary = radarSummary();
+      const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(summary)));
+
+      await expect(fetchRadarSummary()).resolves.toEqual(summary);
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/radar/summary");
+    });
+
+    it("accepts a summary with no idea, no hits and no data in the idea", async () => {
+      const summary = radarSummary({
+        counts: { unreviewed: 0, idea: 0, discarded: 0 },
+        unreviewed_today: 0,
+        hits_last_7_days: 0,
+        latest_idea: null,
+        top_hits: [],
+      });
+      stubFetch(() => Promise.resolve(jsonResponse(summary)));
+      await expect(fetchRadarSummary()).resolves.toEqual(summary);
+
+      const bare = radarSummary({ latest_idea: { id: "5d7e9f1a", title: null, note: null } });
+      stubFetch(() => Promise.resolve(jsonResponse(bare)));
+      await expect(fetchRadarSummary()).resolves.toEqual(bare);
+    });
+
+    it("accepts the failing sources, and the sources file that cannot be read", async () => {
+      const failing = radarSummary({
+        sources: { status: "ok", error_count: 1, failing: [failingSource()] },
+      });
+      stubFetch(() => Promise.resolve(jsonResponse(failing)));
+      await expect(fetchRadarSummary()).resolves.toEqual(failing);
+
+      for (const status of ["sources_missing", "sources_invalid"] as const) {
+        const unreadable = radarSummary({ sources: { status, error_count: 0, failing: [] } });
+        stubFetch(() => Promise.resolve(jsonResponse(unreadable)));
+        await expect(fetchRadarSummary()).resolves.toEqual(unreadable);
+      }
+    });
+
+    it.each(Object.keys(WRONG_SUMMARY_FIELDS))("rejects a summary with no %s", async (field) => {
+      stubFetch(() => Promise.resolve(jsonResponse(without(radarSummary(), field))));
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+    });
+
+    it.each(Object.entries(WRONG_SUMMARY_FIELDS))(
+      "rejects a summary whose %s has the wrong type",
+      async (field, wrong) => {
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), [field]: wrong })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each(Object.keys(WRONG_COUNTS_FIELDS))("rejects counts with no %s", async (field) => {
+      const counts = without(radarSummary().counts, field);
+      stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), counts })));
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+    });
+
+    it.each(Object.entries(WRONG_COUNTS_FIELDS))(
+      "rejects counts whose %s has the wrong type",
+      async (field, wrong) => {
+        const counts = { ...radarSummary().counts, [field]: wrong };
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), counts })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each(Object.keys(WRONG_LATEST_IDEA_FIELDS))(
+      "rejects a latest idea with no %s",
+      async (field) => {
+        const idea = without(radarSummary().latest_idea ?? {}, field);
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), latest_idea: idea })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each(Object.entries(WRONG_LATEST_IDEA_FIELDS))(
+      "rejects a latest idea whose %s has the wrong type",
+      async (field, wrong) => {
+        const idea = { ...radarSummary().latest_idea, [field]: wrong };
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), latest_idea: idea })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it("rejects a summary with a top hit that is not an item", async () => {
+      const top_hits = [radarItem(), without(radarItem(), "state")];
+      stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), top_hits })));
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+    });
+
+    it.each(Object.keys(WRONG_SUMMARY_SOURCES_FIELDS))(
+      "rejects sources with no %s",
+      async (field) => {
+        const sources = without(radarSummary().sources, field);
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), sources })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each(Object.entries(WRONG_SUMMARY_SOURCES_FIELDS))(
+      "rejects sources whose %s has the wrong type or value",
+      async (field, wrong) => {
+        const sources = { ...radarSummary().sources, [field]: wrong };
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), sources })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each(Object.keys(WRONG_FAILING_FIELDS))(
+      "rejects a failing source with no %s",
+      async (field) => {
+        const sources = {
+          status: "ok",
+          error_count: 1,
+          failing: [without(failingSource(), field)],
+        };
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), sources })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each(Object.entries(WRONG_FAILING_FIELDS))(
+      "rejects a failing source whose %s has the wrong type",
+      async (field, wrong) => {
+        const sources = {
+          status: "ok",
+          error_count: 1,
+          failing: [{ ...failingSource(), [field]: wrong }],
+        };
+        stubFetch(() => Promise.resolve(jsonResponse({ ...radarSummary(), sources })));
+
+        expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+      },
+    );
+
+    it.each([
+      ["is a list", []],
+      ["is null", null],
+    ])("rejects a summary that %s", async (_name, body) => {
+      stubFetch(() => Promise.resolve(jsonResponse(body)));
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+    });
+
+    it("rejects a 200 that is not JSON", async () => {
+      stubFetch(() =>
+        Promise.resolve(
+          new Response("<html>proxy page</html>", {
+            status: 200,
+            headers: { "content-type": "text/html" },
+          }),
+        ),
+      );
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+    });
+
+    it.each([
+      ["a 403 for a host that is not allowed", 403, { error_code: "host_not_allowed" }],
+      ["a 500", 500, { error_code: "internal_error" }],
+    ])("reports the error code of %s", async (_name, status, body) => {
+      stubFetch(() => Promise.resolve(jsonResponse(body, status)));
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe(body.error_code);
+    });
+
+    it("reports an unknown error when the error body is not core's", async () => {
+      stubFetch(() =>
+        Promise.resolve(
+          new Response("<html>502 Bad Gateway</html>", {
+            status: 502,
+            headers: { "content-type": "text/html" },
+          }),
+        ),
+      );
+
+      expect(await errorCodeOf(fetchRadarSummary())).toBe("unknown_error");
+    });
+
+    it("lets a network failure through", async () => {
+      stubFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+
+      await expect(fetchRadarSummary()).rejects.toBeInstanceOf(TypeError);
     });
   });
 });
