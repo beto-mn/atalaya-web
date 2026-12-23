@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError } from "./errors";
-import { fetchRadarItems, fetchRadarSources, updateRadarItem, type RadarItem } from "./radar";
+import { ApiError, DuplicateItemError } from "./errors";
+import {
+  captureRadarItem,
+  fetchRadarItem,
+  fetchRadarItems,
+  fetchRadarSources,
+  MANUAL_PLATFORMS,
+  updateRadarItem,
+  type RadarItem,
+} from "./radar";
 import {
   jsonResponse,
+  manualItem,
   NEXT_CURSOR,
   radarArticle,
   radarItem,
@@ -238,6 +247,126 @@ describe("radar API client", () => {
       stubFetch(() => Promise.reject(new TypeError("Failed to fetch")));
 
       await expect(fetchRadarItems(NO_FILTERS, null)).rejects.toBeInstanceOf(TypeError);
+    });
+  });
+
+  describe("captureRadarItem", () => {
+    const CAPTURE = {
+      url: "https://www.example.com/p/abc123",
+      platform: "instagram",
+      note: "Hook idea.",
+    } as const;
+
+    async function failureOf(promise: Promise<unknown>): Promise<unknown> {
+      return promise.then(
+        () => null,
+        (rejection: unknown) => rejection,
+      );
+    }
+
+    it("lists the five platforms that have no API", () => {
+      expect(MANUAL_PLATFORMS).toEqual(["instagram", "tiktok", "linkedin", "x", "creative_center"]);
+    });
+
+    it("sends the capture as JSON in a POST and returns the item core answers with", async () => {
+      const created = manualItem({ note: "Hook idea." });
+      const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(created, 201)));
+
+      const result = await captureRadarItem(CAPTURE);
+
+      expect(fetchMock).toHaveBeenCalledWith("/api/radar/items", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(CAPTURE),
+      });
+      expect(result).toEqual(created);
+    });
+
+    it("reports a 409 with the id of the item that has the link as a duplicate", async () => {
+      stubFetch(() =>
+        Promise.resolve(
+          jsonResponse({ error_code: "duplicate", existing_id: radarItem().id }, 409),
+        ),
+      );
+
+      const error = await failureOf(captureRadarItem(CAPTURE));
+
+      expect(error).toBeInstanceOf(DuplicateItemError);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as DuplicateItemError).existingId).toBe(radarItem().id);
+      expect((error as DuplicateItemError).status).toBe(409);
+    });
+
+    it.each([
+      ["has no existing_id", { error_code: "duplicate" }],
+      ["has an existing_id that is not text", { error_code: "duplicate", existing_id: 7 }],
+      ["has another error code", { error_code: "conflict", existing_id: radarItem().id }],
+      ["is not an object", "duplicate"],
+    ])("fails closed when a 409 %s: it is an error, not a duplicate", async (_case, body) => {
+      stubFetch(() => Promise.resolve(jsonResponse(body, 409)));
+
+      const error = await failureOf(captureRadarItem(CAPTURE));
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).not.toBeInstanceOf(DuplicateItemError);
+      expect((error as ApiError).status).toBe(409);
+    });
+
+    it("reports a 422 as an error with its code and status", async () => {
+      stubFetch(() => Promise.resolve(jsonResponse({ error_code: "validation_error" }, 422)));
+
+      const error = await failureOf(captureRadarItem(CAPTURE));
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error).not.toBeInstanceOf(DuplicateItemError);
+      expect((error as ApiError).errorCode).toBe("validation_error");
+      expect((error as ApiError).status).toBe(422);
+    });
+
+    it("lets a failed request through: no answer is not an ApiError", async () => {
+      stubFetch(() => Promise.reject(new TypeError("Failed to fetch")));
+
+      const error = await failureOf(captureRadarItem(CAPTURE));
+
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error).not.toBeInstanceOf(ApiError);
+    });
+
+    it("rejects a 201 that is not an item", async () => {
+      stubFetch(() => Promise.resolve(jsonResponse(without(manualItem(), "state"), 201)));
+
+      expect(await errorCodeOf(captureRadarItem(CAPTURE))).toBe("unknown_error");
+    });
+  });
+
+  describe("fetchRadarItem", () => {
+    it("asks for one item by its id and returns it", async () => {
+      const item = radarItem();
+      const fetchMock = stubFetch(() => Promise.resolve(jsonResponse(item)));
+
+      const result = await fetchRadarItem(item.id);
+
+      expect(fetchMock).toHaveBeenCalledWith(`/api/radar/items/${item.id}`);
+      expect(result).toEqual(item);
+    });
+
+    it("reports a 404 with its status, so the caller can tell the item is gone", async () => {
+      stubFetch(() => Promise.resolve(jsonResponse({ error_code: "not_found" }, 404)));
+
+      const error = await fetchRadarItem(radarItem().id).then(
+        () => null,
+        (rejection: unknown) => rejection,
+      );
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).errorCode).toBe("not_found");
+      expect((error as ApiError).status).toBe(404);
+    });
+
+    it("rejects an answer that is not an item", async () => {
+      stubFetch(() => Promise.resolve(jsonResponse(without(radarItem(), "state"))));
+
+      expect(await errorCodeOf(fetchRadarItem(radarItem().id))).toBe("unknown_error");
     });
   });
 

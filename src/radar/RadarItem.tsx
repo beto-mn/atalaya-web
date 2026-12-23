@@ -18,6 +18,8 @@ interface RadarItemProps {
   // The clock, so the row says "hoy 07:02" or a date without reading the time itself.
   now: Date;
   actions: RadarItemActions;
+  // Draws the outline of the item a duplicate capture pointed to (its tag is drawn above the row).
+  highlighted?: boolean;
 }
 
 const ROW_LOOK: Record<ItemState, string> = {
@@ -25,6 +27,11 @@ const ROW_LOOK: Record<ItemState, string> = {
   idea: "border-action",
   discarded: "border-border opacity-60",
 };
+
+// The outline of 1.5 px in `signal` (the width is set on the row) with its two glows, the outer
+// one and the inner one. It takes the place of the border of the state, so the two never compete.
+const HIGHLIGHT_LOOK =
+  "border-signal shadow-[0_0_14px_var(--signal-glow),inset_0_0_8px_var(--signal)]";
 
 const DOT_LOOK: Record<ItemState, string> = {
   unreviewed: "bg-text-subtle",
@@ -179,12 +186,16 @@ function OwnerNote({ note, onEdit }: { note: string; onEdit: () => void }) {
 
 // The desktop row of the radar: flat, with no WebGL, so a long list stays cheap. Each part
 // shows what the item has: a manual capture arrives with only its link, platform and note.
-export function RadarItem({ item, now, actions }: RadarItemProps) {
+export function RadarItem({ item, now, actions, highlighted = false }: RadarItemProps) {
   const { id, platform, account, title, excerpt, note, origin, state } = item;
   return (
     <article
       data-state={state}
-      className={`flex items-center gap-5 rounded-[20px] border bg-surface px-4 py-3.5 ${ROW_LOOK[state]}`}
+      className={`flex items-center gap-5 rounded-[20px] bg-surface px-4 py-3.5 ${
+        highlighted
+          ? `border-[1.5px] ${HIGHLIGHT_LOOK} ${state === "discarded" ? "opacity-60" : ""}`
+          : `border ${ROW_LOOK[state]}`
+      }`}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-center gap-2">
