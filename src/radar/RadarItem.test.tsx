@@ -3,17 +3,25 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { MANUAL, NOW, TREND, VIDEO } from "./fixtures";
-import { RadarItem, type RadarItemActions } from "./RadarItem";
+import { RadarItem, type RadarItemActions, type RadarItemPriority } from "./RadarItem";
 import type { RadarItemData } from "./types";
 
-function renderItem(item: RadarItemData, highlighted?: boolean) {
+function renderItem(item: RadarItemData, highlighted?: boolean, priority?: RadarItemPriority) {
   const actions: RadarItemActions = {
     onSaveIdea: vi.fn<(id: string) => void>(),
     onDiscard: vi.fn<(id: string) => void>(),
     onUndo: vi.fn<(id: string) => void>(),
     onEditNote: vi.fn<(id: string) => void>(),
   };
-  render(<RadarItem item={item} now={NOW} actions={actions} highlighted={highlighted} />);
+  render(
+    <RadarItem
+      item={item}
+      now={NOW}
+      actions={actions}
+      highlighted={highlighted}
+      priority={priority}
+    />,
+  );
   return actions;
 }
 
@@ -284,6 +292,48 @@ describe("RadarItem", () => {
 
       expect(row()).toHaveClass("border", "border-border");
       expect(row()).not.toHaveClass("border-signal");
+    });
+  });
+
+  describe("the priority block", () => {
+    const PRIORITY: RadarItemPriority = {
+      ring: <div data-testid="ring" />,
+      line: <div data-testid="line" />,
+    };
+    const follows = (first: HTMLElement, second: HTMLElement) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it("draws nothing of it when the caller passes none", () => {
+      renderItem(VIDEO);
+
+      expect(screen.queryByTestId("ring")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("line")).not.toBeInTheDocument();
+    });
+
+    it("puts the ring between the metrics and the outlier box, inside the row", () => {
+      renderItem(VIDEO, false, PRIORITY);
+
+      const ring = screen.getByTestId("ring");
+      expect(row()).toContainElement(ring);
+      expect(follows(screen.getByText("Coment."), ring)).toBe(true);
+      expect(follows(ring, screen.getByText("4.4×"))).toBe(true);
+    });
+
+    it("puts the line under the meta and before the note", () => {
+      renderItem({ ...VIDEO, note: "usar en el video de setup" }, false, PRIORITY);
+
+      const line = screen.getByTestId("line");
+      expect(row()).toContainElement(line);
+      expect(follows(screen.getByText(/leído hoy 07:02/), line)).toBe(true);
+      expect(follows(line, screen.getByText("Tu nota: usar en el video de setup"))).toBe(true);
+    });
+
+    it("keeps the actions of the row when the block is there", async () => {
+      const actions = renderItem(VIDEO, false, PRIORITY);
+
+      await userEvent.click(screen.getByRole("button", { name: "Descartar" }));
+
+      expect(actions.onDiscard).toHaveBeenCalledExactlyOnceWith("item-video");
     });
   });
 });

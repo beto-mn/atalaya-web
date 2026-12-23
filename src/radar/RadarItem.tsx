@@ -13,6 +13,13 @@ export interface RadarItemActions {
   onEditNote: (id: string) => void;
 }
 
+// The priority of an item, drawn by the caller: the ring goes between the metrics and the outlier
+// box, and the line under the meta. Only the sections that rank their items pass it.
+export interface RadarItemPriority {
+  ring: ReactNode;
+  line: ReactNode;
+}
+
 interface RadarItemProps {
   item: RadarItemData;
   // The clock, so the row says "hoy 07:02" or a date without reading the time itself.
@@ -20,6 +27,7 @@ interface RadarItemProps {
   actions: RadarItemActions;
   // Draws the outline of the item a duplicate capture pointed to (its tag is drawn above the row).
   highlighted?: boolean;
+  priority?: RadarItemPriority;
 }
 
 const ROW_LOOK: Record<ItemState, string> = {
@@ -186,7 +194,7 @@ function OwnerNote({ note, onEdit }: { note: string; onEdit: () => void }) {
 
 // The desktop row of the radar: flat, with no WebGL, so a long list stays cheap. Each part
 // shows what the item has: a manual capture arrives with only its link, platform and note.
-export function RadarItem({ item, now, actions, highlighted = false }: RadarItemProps) {
+export function RadarItem({ item, now, actions, highlighted = false, priority }: RadarItemProps) {
   const { id, platform, account, title, excerpt, note, origin, state } = item;
   return (
     <article
@@ -215,6 +223,7 @@ export function RadarItem({ item, now, actions, highlighted = false }: RadarItem
         </h3>
         {excerpt !== null && <p className="font-sans text-sm text-text-muted">{excerpt}</p>}
         <p className="font-mono text-xs text-text-subtle">{itemMeta(item, now)}</p>
+        {priority?.line}
         {note !== null && (
           <OwnerNote
             note={note}
@@ -225,6 +234,7 @@ export function RadarItem({ item, now, actions, highlighted = false }: RadarItem
         )}
       </div>
       <Metrics item={item} />
+      {priority?.ring}
       <OutlierBox ratio={item.outlier_ratio} />
       <div aria-hidden="true" className="h-16 w-px bg-border" />
       <Decision item={item} actions={actions} />
