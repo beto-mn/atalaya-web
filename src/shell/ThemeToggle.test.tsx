@@ -36,6 +36,7 @@ describe("ThemeToggle", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     window.localStorage.clear();
     root.removeAttribute("data-mode");
@@ -95,6 +96,49 @@ describe("ThemeToggle", () => {
 
       expect(root.dataset.mode).toBe("light");
       expect(root.dataset.theme).toBe("light");
+    });
+  });
+
+  describe("storage that the browser blocks", () => {
+    // Privacy modes and blocked cookies make every access to `localStorage` throw.
+    const blocked = () => new DOMException("The operation is insecure.", "SecurityError");
+
+    it("takes the system's theme when reading the saved one throws, and applying it does not", () => {
+      stubSystemTheme("light");
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw blocked();
+      });
+
+      expect(initialTheme()).toBe("light");
+      expect(() => {
+        applyTheme(initialTheme());
+      }).not.toThrow();
+      expect(root.dataset.mode).toBe("light");
+      expect(root.dataset.theme).toBe("light");
+    });
+
+    it("still switches the theme when saving it throws", async () => {
+      stubSystemTheme("dark");
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw blocked();
+      });
+      const user = userEvent.setup();
+      render(<ThemeToggle />);
+
+      await user.click(light());
+
+      expect(light()).toHaveAttribute("aria-pressed", "true");
+      expect(dark()).toHaveAttribute("aria-pressed", "false");
+      expect(root.dataset.mode).toBe("light");
+      expect(root.dataset.theme).toBe("light");
+    });
+
+    it("does not hide an error that is not about storage", () => {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new TypeError("not a storage error");
+      });
+
+      expect(() => initialTheme()).toThrow("not a storage error");
     });
   });
 
