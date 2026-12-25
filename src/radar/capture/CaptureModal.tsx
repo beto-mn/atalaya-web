@@ -1,13 +1,13 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import { DuplicateItemError } from "../../api/errors";
+import { BottomSheet } from "../../shell/BottomSheet";
+import { useModalBehavior } from "../../shell/useModalBehavior";
+import { useNarrowViewport } from "../../shell/useNarrowViewport";
 import { useCaptureRadarItem } from "../useCaptureRadarItem";
 import { CaptureDialog } from "./CaptureDialog";
 import { CaptureForm } from "./CaptureForm";
-import { CaptureSheet } from "./CaptureSheet";
 import { failureOfError, type CaptureStatus } from "./captureStatus";
-import { useModalBehavior } from "./useModalBehavior";
-import { useNarrowViewport } from "./useNarrowViewport";
 import { validateCapture, type CaptureErrors, type CaptureValues } from "./validation";
 
 interface CaptureModalProps {
@@ -21,14 +21,24 @@ interface CaptureModalProps {
 
 const EMPTY: CaptureValues = { url: "", platform: undefined, note: "" };
 
-// The manual capture: the form in a dialog from 768 px up and in a sheet below it, with the
+// The scrim the dialog is centered on. The sheet brings its own (`BottomSheet`).
+function DialogScrim({ onClose, children }: { onClose: (() => void) | null; children: ReactNode }) {
+  const scrim = useRef<HTMLDivElement>(null);
+  useModalBehavior(scrim, onClose);
+  return (
+    <div ref={scrim} className="fixed inset-0 z-50 flex items-center justify-center bg-scrim">
+      {children}
+    </div>
+  );
+}
+
+// The manual capture: the form in a dialog from 768 px up and in a bottom sheet below it, with the
 // state of the capture (fields, the client's validation and core's answer) between them.
 export function CaptureModal({ onClose, onCaptured, onViewExisting }: CaptureModalProps) {
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<CaptureErrors>({});
   const capture = useCaptureRadarItem();
   const narrow = useNarrowViewport();
-  const scrim = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
   let status: CaptureStatus = "idle";
@@ -40,7 +50,7 @@ export function CaptureModal({ onClose, onCaptured, onViewExisting }: CaptureMod
     status = "validation";
   }
   // Nothing closes it while it sends: the answer would have nowhere to go.
-  useModalBehavior(scrim, status === "sending" ? null : onClose);
+  const close = status === "sending" ? null : onClose;
 
   function change(changes: Partial<CaptureValues>) {
     setValues({ ...values, ...changes });
@@ -84,18 +94,18 @@ export function CaptureModal({ onClose, onCaptured, onViewExisting }: CaptureMod
     />
   );
 
+  if (narrow) {
+    return (
+      <BottomSheet labelledBy={titleId} onClose={close}>
+        {form("sheet")}
+      </BottomSheet>
+    );
+  }
   return (
-    <div
-      ref={scrim}
-      className={`fixed inset-0 z-50 flex justify-center bg-scrim ${narrow ? "items-end" : "items-center"}`}
-    >
-      {narrow ? (
-        <CaptureSheet titleId={titleId}>{form("sheet")}</CaptureSheet>
-      ) : (
-        <CaptureDialog status={status} titleId={titleId}>
-          {form("dialog")}
-        </CaptureDialog>
-      )}
-    </div>
+    <DialogScrim onClose={close}>
+      <CaptureDialog status={status} titleId={titleId}>
+        {form("dialog")}
+      </CaptureDialog>
+    </DialogScrim>
   );
 }

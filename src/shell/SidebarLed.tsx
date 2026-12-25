@@ -1,17 +1,6 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  House,
-  LayoutGrid,
-  MessageSquare,
-  Radar,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useId, useState } from "react";
 
-import { prefersReducedMotion } from "./capabilities";
 import {
   CLOSED_SHAPE,
   ITEM_HEIGHT,
@@ -25,27 +14,14 @@ import {
   travelSpan,
   type SidebarShape,
 } from "./ledGeometry";
-
-interface Module {
-  id: string;
-  label: string;
-  icon: LucideIcon;
-  // Modules that do not exist yet show "Pronto" and cannot be opened.
-  soon?: true;
-}
-
-const MODULES = [
-  { id: "home", label: "Inicio", icon: House },
-  { id: "radar", label: "Radar de contenido", icon: Radar },
-  { id: "tech", label: "Tech Radar", icon: Cpu, soon: true },
-  { id: "finance", label: "Finanzas", icon: Wallet, soon: true },
-  { id: "chat", label: "Chat", icon: MessageSquare, soon: true },
-  { id: "hub", label: "Hub", icon: LayoutGrid, soon: true },
-] as const satisfies readonly Module[];
-
-export type ModuleId = (typeof MODULES)[number]["id"];
-// The modules that can be opened: the ones without `soon`.
-export type NavigableModuleId = "home" | "radar";
+import {
+  MODULES,
+  VERSION_LABEL,
+  type Module,
+  type ModuleId,
+  type NavigableModuleId,
+} from "./modules";
+import { EASE, LAST_PHASE, STEP_MS, useLedMotion, type Motion } from "./useLedMotion";
 
 interface SidebarLedProps {
   activeId: ModuleId;
@@ -53,53 +29,6 @@ interface SidebarLedProps {
   defaultOpen?: boolean;
   // Cuts straight to the new item. By default it follows the browser's setting.
   reducedMotion?: boolean;
-}
-
-// The change of item lasts 240 ms in four steps: 0 the old item is active; 80 its LED
-// dims and a light runs down the panel edge; 160 the light enters the new tab, which is
-// at 60 %; 240 the new item is active.
-const STEP_MS = 80;
-const LAST_PHASE = 3;
-const EASE = "cubic-bezier(0.2, 0, 0, 1)";
-const VERSION_LABEL = "v0.1 · local";
-
-interface Motion {
-  settled: number;
-  from: number;
-  phase: number;
-}
-
-// Re-targets the animation during render when the active item changes (the documented way
-// to reset state on a prop change), and advances one phase every 80 ms.
-function useLedMotion(active: number, reducedMotion: boolean): Motion {
-  const [motion, setMotion] = useState<Motion>({
-    settled: active,
-    from: active,
-    phase: LAST_PHASE,
-  });
-
-  let current = motion;
-  if (motion.settled !== active) {
-    current = reducedMotion
-      ? { settled: active, from: active, phase: LAST_PHASE }
-      : { settled: active, from: motion.settled, phase: 0 };
-    setMotion(current);
-  }
-
-  const { settled, phase } = current;
-  useEffect(() => {
-    if (phase === LAST_PHASE) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setMotion((previous) => ({ ...previous, phase: previous.phase + 1 }));
-    }, STEP_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [settled, phase]);
-
-  return current;
 }
 
 function Led({
@@ -281,9 +210,8 @@ export function SidebarLed({
   reducedMotion,
 }: SidebarLedProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const [browserReduced] = useState(() => reducedMotion === undefined && prefersReducedMotion());
   const active = MODULES.findIndex((module) => module.id === activeId);
-  const motion = useLedMotion(active, reducedMotion ?? browserReduced);
+  const motion = useLedMotion(active, reducedMotion);
   const shape = open ? OPEN_SHAPE : CLOSED_SHAPE;
   const visuallyActive = motion.phase < 2 ? motion.from : motion.settled;
   const toggleLabel = open ? "Cerrar barra lateral" : "Abrir barra lateral";

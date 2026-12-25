@@ -3,7 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OPEN_SHAPE, CLOSED_SHAPE, ledBox, tabBox } from "./ledGeometry";
-import { SidebarLed, type ModuleId, type NavigableModuleId } from "./SidebarLed";
+import type { ModuleId, NavigableModuleId } from "./modules";
+import { SidebarLed } from "./SidebarLed";
 
 function renderSidebar(
   props: {

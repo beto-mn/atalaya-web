@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { stubViewport } from "../shell/testViewport";
 import { RadarPage } from "./RadarPage";
 import {
   jsonResponse,
@@ -34,27 +35,6 @@ const VIEWPORTS = [
 
 interface Viewport {
   width: number;
-}
-
-// `matchMedia` for a viewport of `width` px: it answers the `max-width` queries by it, and keeps
-// the listeners so a test can change the width.
-function stubViewport({ width }: Viewport) {
-  const listeners = new Set<() => void>();
-  let current = width;
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    get matches() {
-      const max = /max-width:\s*(\d+)px/.exec(query)?.[1];
-      return max !== undefined && current <= Number(max);
-    },
-    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
-    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
-  }));
-  return (next: number) => {
-    current = next;
-    listeners.forEach((listener) => {
-      listener();
-    });
-  };
 }
 
 const scrollIntoView = vi.fn<Element["scrollIntoView"]>();
@@ -432,7 +412,11 @@ describe("the manual capture of a link", () => {
         expect(screen.getByRole("tab", { name: "Nuevos · 139" })).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: "Todos · 243" })).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: "Ideas · 242" })).toBeInTheDocument();
-        expect(screen.getByText("RADAR DE CONTENIDO · 139 NUEVOS")).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            container === "sheet" ? "RADAR · 139 NUEVOS" : "RADAR DE CONTENIDO · 139 NUEVOS",
+          ),
+        ).toBeInTheDocument();
         expect(listGets(core)).toHaveLength(listRequests);
       });
 
@@ -816,6 +800,26 @@ describe("the manual capture of a link", () => {
         expect(dialog().querySelector('[data-part="handle"]')).not.toBeNull();
       });
       expect(inDialog().getByLabelText("URL del contenido")).toHaveValue("https://www.example.com");
+    });
+
+    it("is a sheet that cannot pass the screen: it scrolls inside and keeps off the safe area", async () => {
+      setUp({}, { width: 390 });
+      await openForm(userEvent.setup());
+
+      expect(dialog()).toHaveClass("max-h-[calc(100dvh-3rem)]", "pb-[env(safe-area-inset-bottom)]");
+      const body = dialog().querySelector('[data-part="body"]');
+      expect(body).toHaveClass("overflow-y-auto", "min-h-0");
+      expect(body).toContainElement(inDialog().getByRole("button", { name: "Capturar link" }));
+      // The handle stays out of the scrolling part.
+      expect(body).not.toContainElement(dialog().querySelector('[data-part="handle"]'));
+    });
+
+    it("has no height limit as a dialog", async () => {
+      setUp({}, { width: 768 });
+      await openForm(userEvent.setup());
+
+      expect(dialog()).not.toHaveClass("max-h-[calc(100dvh-3rem)]");
+      expect(dialog().querySelector('[data-part="body"]')).toBeNull();
     });
 
     it("is a dialog when the browser has no matchMedia", async () => {
