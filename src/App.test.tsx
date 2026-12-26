@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,12 +12,16 @@ import {
   stubCore,
 } from "./radar/testData";
 import { renderWithClient } from "./radar/testRender";
+import { stubViewport } from "./shell/testViewport";
 
 // A URL with a parameter of the radar opens the radar; one without them opens Inicio.
 const RADAR_URL = "/?sort=recent";
 
-function renderApp(url = "/") {
+function renderApp(url = "/", width?: number) {
   window.history.replaceState(null, "", url);
+  if (width !== undefined) {
+    stubViewport({ width });
+  }
   stubCore({
     items: () => radarPage([radarItem()], null, 1),
     sources: () => [manualSource(), radarSource()],
@@ -269,6 +273,172 @@ describe("App", () => {
         expect(searchParams.get("hits_only")).toBe("true");
         expect(searchParams.has("since")).toBe(true);
       }
+    });
+  });
+
+  describe("the shell follows the width of the screen", () => {
+    // Only the tab bar has "Más"; both navigations are named "Módulos".
+    const tabBar = () => screen.queryByRole("button", { name: "Más" });
+    const sidebar = () => screen.queryByRole("complementary", { name: "Barra lateral" });
+
+    it.each([1440, 768])("is the sidebar at %i px, with no tab bar", (width) => {
+      renderApp("/", width);
+
+      expect(sidebar()).toBeInTheDocument();
+      expect(tabBar()).not.toBeInTheDocument();
+    });
+
+    it("is the tab bar at 767 px, with no sidebar", () => {
+      renderApp("/", 767);
+
+      expect(tabBar()).toBeInTheDocument();
+      expect(sidebar()).not.toBeInTheDocument();
+    });
+
+    it("is the sidebar when the browser has no matchMedia", () => {
+      renderApp();
+
+      expect(sidebar()).toBeInTheDocument();
+      expect(tabBar()).not.toBeInTheDocument();
+    });
+
+    it("changes with the width of the screen and keeps the page", async () => {
+      window.history.replaceState(null, "", RADAR_URL);
+      const resize = stubViewport({ width: 1440 });
+      stubCore({
+        items: () => radarPage([radarItem()], null, 1),
+        sources: () => [manualSource(), radarSource()],
+      });
+      renderWithClient(<App />);
+      await screen.findByRole("heading", { level: 1, name: "Radar de contenido" });
+
+      act(() => {
+        resize(390);
+      });
+
+      expect(tabBar()).toBeInTheDocument();
+      expect(sidebar()).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Radar" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("heading", { level: 1, name: "Radar de contenido" })).toBeVisible();
+
+      act(() => {
+        resize(1024);
+      });
+
+      expect(sidebar()).toBeInTheDocument();
+      expect(tabBar()).not.toBeInTheDocument();
+    });
+  });
+
+  describe("at 390 px", () => {
+    it("opens Inicio with the mobile header and the tab bar", async () => {
+      renderApp("/", 390);
+
+      expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+      expect(await screen.findByRole("heading", { level: 1, name: "Inicio" })).toBeInTheDocument();
+      // One header only, the mobile one: the brand is in it and not in a sidebar.
+      expect(screen.getAllByRole("banner")).toHaveLength(1);
+      expect(screen.getByText("ATALAYA")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Inicio" })).toHaveClass("text-xl");
+    });
+
+    it("has the content at the full width and room under it for the tab bar and the safe area", () => {
+      renderApp("/", 390);
+
+      const main = screen.getByRole("main");
+      expect(main).toHaveClass("max-md:px-4", "max-md:pt-4");
+      expect(main).toHaveClass("max-md:pb-[calc(104px+env(safe-area-inset-bottom))]");
+      expect(main.parentElement?.parentElement).toHaveClass("h-dvh");
+    });
+
+    it("goes between Inicio and the radar with the tab bar, and the radar has the mobile header", async () => {
+      renderApp("/", 390);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole("button", { name: "Radar" }));
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Radar de contenido" }),
+      ).toHaveClass("text-xl");
+      expect(screen.getAllByRole("banner")).toHaveLength(1);
+      expect(screen.getByRole("button", { name: "Radar" })).toHaveAttribute("aria-current", "page");
+      expect(screen.getByRole("tablist", { name: "Secciones del radar" })).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Inicio" }));
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Inicio" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+
+    it("clears the parameters of the radar when going to Inicio from the tab bar", async () => {
+      renderApp("/?seccion=ideas&fecha=todo", 390);
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { level: 1, name: "Radar de contenido" });
+
+      await user.click(screen.getByRole("button", { name: "Inicio" }));
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Inicio" })).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+    });
+
+    it("opens the radar from the links of Inicio and lights Radar in the tab bar", async () => {
+      renderApp("/", 390);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "Ver ideas →" }));
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "Radar de contenido" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Radar" })).toHaveAttribute("aria-current", "page");
+      expect(await screen.findByRole("tab", { name: /^Ideas/ })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    });
+
+    it('has Tech Radar and Finanzas as "pronto", and they cannot be opened', () => {
+      renderApp("/", 390);
+
+      for (const name of ["Tech Radar, pronto", "Finanzas, pronto"]) {
+        expect(screen.getByRole("button", { name })).toBeDisabled();
+      }
+    });
+
+    it("opens the sheet of Más over the page and closes it to go back to it", async () => {
+      renderApp(RADAR_URL, 390);
+      const user = userEvent.setup();
+      await screen.findByRole("heading", { level: 1, name: "Radar de contenido" });
+
+      await user.click(screen.getByRole("button", { name: "Más" }));
+
+      const sheet = screen.getByRole("dialog", { name: "MÓDULOS" });
+      expect(within(sheet).getAllByText("Próximamente")).toHaveLength(4);
+      expect(within(sheet).getByText("v0.1 · local")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Radar de contenido" })).toBeVisible();
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("opens the capture sheet from the + of the bar, over the tab bar", async () => {
+      renderApp(RADAR_URL, 390);
+      const user = userEvent.setup();
+      await screen.findByRole("tablist", { name: "Secciones del radar" });
+
+      await user.click(screen.getByRole("button", { name: "Capturar link" }));
+
+      const sheet = screen.getByRole("dialog", { name: "Capturar link" });
+      expect(sheet.querySelector('[data-part="handle"]')).not.toBeNull();
+      // The scrim of the capture is over the tab bar; the bar is under it.
+      expect(sheet.parentElement).toHaveClass("z-50");
+      expect(screen.getByRole("navigation", { name: "Módulos" })).toHaveClass("z-40");
     });
   });
 });

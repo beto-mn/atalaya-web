@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RadarPage } from "./RadarPage";
 import {
   jsonResponse,
+  manualItem,
   manualSource,
   NEXT_CURSOR,
   radarArticle,
@@ -13,6 +14,7 @@ import {
   radarSource,
   stubCore,
 } from "./testData";
+import { stubViewport } from "../shell/testViewport";
 import { renderWithClient } from "./testRender";
 
 // A fixed clock. Its date is local, like the dates of the rows.
@@ -720,6 +722,250 @@ describe("RadarPage", () => {
       renderPage();
 
       expect(await screen.findByText("138 elementos")).toBeInTheDocument();
+    });
+  });
+
+  describe("at 390 px", () => {
+    function renderMobile() {
+      stubViewport({ width: 390 });
+      stubRadar();
+      renderPage();
+    }
+
+    it("has the mobile header: the brand, the eyebrow, the title and an empty place at the right", async () => {
+      renderMobile();
+
+      expect(await screen.findByText("RADAR · 138 NUEVOS")).toBeInTheDocument();
+      expect(screen.getAllByRole("banner")).toHaveLength(1);
+      expect(screen.getByText("ATALAYA")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Radar de contenido" })).toHaveClass(
+        "font-display",
+        "text-xl",
+      );
+      expect(
+        screen.getByRole("banner").querySelector('[data-part="actions"]'),
+      ).toBeEmptyDOMElement();
+    });
+
+    it("keeps the header of the desktop above 768 px, with no brand", async () => {
+      stubViewport({ width: 768 });
+      stubRadar();
+      renderPage();
+
+      expect(await screen.findByText("RADAR DE CONTENIDO · 138 NUEVOS")).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Radar de contenido" })).toHaveClass(
+        "text-2xl",
+      );
+      expect(screen.queryByText("ATALAYA")).not.toBeInTheDocument();
+    });
+
+    it("has the compact bar: the active section with its name, the others an icon and their count", async () => {
+      renderMobile();
+
+      await screen.findByRole("tab", { name: "Ideas · 12" });
+      const bar = screen.getByRole("tablist", { name: "Secciones del radar" });
+      const tabs = within(bar).getAllByRole("tab");
+      expect(tabs.map((item) => item.textContent)).toEqual([
+        "Nuevos",
+        "12",
+        "92",
+        "242",
+        "Fuentes",
+      ]);
+      expect(tab("Descartados · 92")).toBeInTheDocument();
+      expect(tab("Todos · 242")).toBeInTheDocument();
+      expect(tab(/^Nuevos/)).toHaveAttribute("aria-selected", "true");
+      expect(bar.parentElement).toHaveClass("w-full", "p-[5px]");
+    });
+
+    it("shortens the eyebrow to RADAR in every state of the header", async () => {
+      renderMobile();
+      expect(screen.getByText("RADAR · CARGANDO")).toBeInTheDocument();
+      expect(await screen.findByText("RADAR · 138 NUEVOS")).toBeInTheDocument();
+      expect(screen.queryByText(/RADAR DE CONTENIDO/)).not.toBeInTheDocument();
+    });
+
+    describe("the eyebrow", () => {
+      it("counts the sources in Fuentes: 22 of them", async () => {
+        window.history.replaceState(null, "", "/?seccion=fuentes");
+        stubViewport({ width: 390 });
+        stubRadar({
+          sources: () => [
+            manualSource(),
+            ...Array.from({ length: 22 }, (_unused, index) =>
+              radarSource({ id: `feed_${String(index)}`, name: `Example Feed ${String(index)}` }),
+            ),
+          ],
+        });
+        renderPage();
+
+        expect(await screen.findByText("RADAR · 22 FUENTES")).toBeInTheDocument();
+      });
+
+      it("says only how many of the section's items the filters left: RADAR · 0 DE 142", async () => {
+        window.history.replaceState(null, "", "/?hits_only=true");
+        stubViewport({ width: 390 });
+        stubRadar({
+          items: (params) =>
+            params.has("hits_only") ? radarPage([], null, 0) : radarPage([radarItem()], null, 142),
+        });
+        renderPage();
+
+        expect(await screen.findByText("RADAR · 0 DE 142")).toBeInTheDocument();
+      });
+
+      it("says 0 ELEMENTOS when nothing was captured and no filter is on", async () => {
+        stubViewport({ width: 390 });
+        stubRadar({ items: () => radarPage([], null, 0) });
+        renderPage();
+
+        expect(await screen.findByText("RADAR · 0 ELEMENTOS")).toBeInTheDocument();
+      });
+
+      it("keeps the noun of the section when it is empty but the radar is not", async () => {
+        window.history.replaceState(null, "", "/?seccion=ideas");
+        stubViewport({ width: 390 });
+        stubRadar({
+          items: (params) =>
+            radarPage([radarItem()], null, params.get("state") === "idea" ? 0 : totalOf(params)),
+        });
+        renderPage();
+
+        expect(await screen.findByText("RADAR · 0 IDEAS")).toBeInTheDocument();
+      });
+
+      it("is only RADAR when the counts fail", async () => {
+        stubViewport({ width: 390 });
+        stubRadar({ items: () => jsonResponse({ error_code: "internal_error" }, 500) });
+        renderPage();
+
+        await screen.findByRole("alert");
+        expect(screen.getByText("RADAR")).toBeInTheDocument();
+        expect(screen.queryByText(/CARGANDO/)).not.toBeInTheDocument();
+      });
+
+      it("is only RADAR when the sources of Fuentes fail", async () => {
+        window.history.replaceState(null, "", "/?seccion=fuentes");
+        stubViewport({ width: 390 });
+        stubRadar({ sources: () => jsonResponse({ error_code: "internal_error" }, 500) });
+        renderPage();
+
+        expect(await screen.findByText("RADAR")).toBeInTheDocument();
+        expect(screen.queryByText(/CARGANDO/)).not.toBeInTheDocument();
+      });
+
+      it("is RADAR · CARGANDO while the sources of Fuentes load", () => {
+        window.history.replaceState(null, "", "/?seccion=fuentes");
+        stubViewport({ width: 390 });
+        stubRadar({ sources: () => new Promise<never>(() => undefined) });
+        renderPage();
+
+        expect(screen.getByText("RADAR · CARGANDO")).toBeInTheDocument();
+      });
+    });
+
+    it("keeps the active name without its count while the count is in its accessible name", async () => {
+      window.history.replaceState(null, "", "/?seccion=descartados");
+      renderMobile();
+
+      const active = await screen.findByRole("tab", { name: "Descartados · 92" });
+      expect(active).toHaveAttribute("aria-selected", "true");
+      expect(active).toHaveTextContent(/^Descartados$/);
+      expect(screen.getByText("RADAR · 92 DESCARTADOS")).toBeInTheDocument();
+    });
+
+    it("shows a dash under the icon of a section whose count is not known yet", () => {
+      renderMobile();
+
+      const bar = screen.getByRole("tablist", { name: "Secciones del radar" });
+      expect(within(bar).getByRole("tab", { name: "Ideas" })).toHaveTextContent("—");
+    });
+
+    it("changes the section with a tap on its icon, and with the arrows", async () => {
+      renderMobile();
+      const user = userEvent.setup();
+      await screen.findByRole("tab", { name: "Ideas · 12" });
+
+      await user.click(tab("Ideas · 12"));
+
+      expect(tab("Ideas · 12")).toHaveAttribute("aria-selected", "true");
+      expect(tab("Ideas · 12")).toHaveTextContent(/^Ideas$/);
+      expect(tab("Nuevos · 138")).toHaveAttribute("aria-selected", "false");
+      expect(tab("Nuevos · 138")).toHaveTextContent(/^138$/);
+      expect(screen.getByText("RADAR · 12 IDEAS")).toBeInTheDocument();
+      expect(window.location.search).toContain("seccion=ideas");
+
+      await user.keyboard("{ArrowRight}");
+      expect(tab("Descartados · 92")).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(tab("Descartados · 92")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("shows the name of Fuentes when it is active and when it is not", async () => {
+      renderMobile();
+      const user = userEvent.setup();
+      await screen.findByRole("tab", { name: "Ideas · 12" });
+      expect(tab("Fuentes")).toHaveTextContent("Fuentes");
+
+      await user.click(tab("Fuentes"));
+
+      expect(tab("Fuentes")).toHaveAttribute("aria-selected", "true");
+      expect(await screen.findByText("RADAR · 1 FUENTE")).toBeInTheDocument();
+    });
+
+    it("has a + of 42 px, in the action color, that opens the capture sheet", async () => {
+      renderMobile();
+      const user = userEvent.setup();
+      await screen.findByRole("tab", { name: "Ideas · 12" });
+      const plus = screen.getByRole("button", { name: "Capturar link" });
+
+      expect(plus).toHaveClass("size-[42px]", "bg-action", "text-action-fg", "rounded-full");
+      expect(plus.querySelector("svg")).toHaveClass("lucide-plus");
+      expect(within(plus).queryByText("Capturar link")).not.toBeInTheDocument();
+      expect(plus.parentElement).toBe(tab(/^Nuevos/).parentElement?.parentElement);
+
+      await user.click(plus);
+
+      const sheet = screen.getByRole("dialog", { name: "Capturar link" });
+      expect(sheet.querySelector('[data-part="handle"]')).not.toBeNull();
+      expect(plus).not.toHaveFocus();
+    });
+
+    it("keeps the button of the desktop, with its name, above 768 px", async () => {
+      stubViewport({ width: 1024 });
+      stubRadar();
+      renderPage();
+      await screen.findByRole("tab", { name: "Ideas · 12" });
+
+      expect(screen.getByRole("button", { name: "Capturar link" })).toHaveTextContent(
+        "Capturar link",
+      );
+      expect(tab("Ideas · 12")).toHaveTextContent("Ideas · 12");
+    });
+
+    it("floats the toast 14 px above the frame of the tab bar", async () => {
+      stubViewport({ width: 390 });
+      stubRadar({ capture: () => jsonResponse(manualItem(), 201) });
+      renderPage();
+      const user = userEvent.setup();
+      await screen.findByRole("tab", { name: "Ideas · 12" });
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+
+      // A manual capture ends in a toast; the + of the bar starts it.
+      await user.click(screen.getByRole("button", { name: "Capturar link" }));
+      await user.type(screen.getByLabelText("URL del contenido"), "https://www.example.com/p/abc");
+      await user.click(screen.getByRole("button", { name: "Plataforma" }));
+      await user.click(screen.getByRole("option", { name: "Instagram" }));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("button", { name: "Capturar link" }),
+      );
+
+      const toast = await screen.findByRole("status");
+      expect(toast.parentElement).toHaveClass(
+        "max-md:fixed",
+        "max-md:bottom-[calc(118px+env(safe-area-inset-bottom))]",
+        "max-md:z-70",
+      );
     });
   });
 });
