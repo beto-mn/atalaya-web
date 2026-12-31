@@ -88,6 +88,19 @@ describe("RadarPage", () => {
       expect(new Set(states)).toEqual(new Set([null, "discarded", "idea", "unreviewed"]));
     });
 
+    it("has the API status and the theme toggle in the header, next to the title", async () => {
+      stubRadar({ health: () => ({ status: "ok", version: "0.1.0", database: "ok" }) });
+      renderPage();
+
+      const header = screen.getByRole("banner");
+      expect(within(header).getByRole("heading", { level: 1 })).toHaveTextContent(
+        "Radar de contenido",
+      );
+      expect(await within(header).findByText("API · ok")).toBeInTheDocument();
+      expect(within(header).getByRole("button", { name: "Tema claro" })).toBeInTheDocument();
+      expect(within(header).getByRole("button", { name: "Tema oscuro" })).toBeInTheDocument();
+    });
+
     it("names the eyebrow after the active section", async () => {
       window.history.replaceState(null, "", "/?seccion=ideas");
       stubRadar();

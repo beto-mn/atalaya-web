@@ -4,6 +4,10 @@ import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
 import "./index.css";
+import { applyTheme, initialTheme } from "./theme/useTheme";
+
+// Before the first render, so the page does not paint in the wrong theme first.
+applyTheme(initialTheme());
 
 const queryClient = new QueryClient();
 

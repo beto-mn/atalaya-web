@@ -417,7 +417,7 @@ describe("the manual capture of a link", () => {
           platform: "instagram",
           note: "Hook idea.",
         });
-        const toast = screen.getByRole("status");
+        const toast = screen.getByRole("status", { name: "" });
         expect(toast).toHaveTextContent("Link capturado · aparece en Nuevos");
         expect(within(toast).queryByRole("button", { name: "Deshacer" })).not.toBeInTheDocument();
         const first = rows()[0];
@@ -733,7 +733,9 @@ describe("the manual capture of a link", () => {
           expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
         expect(posts(core)).toHaveLength(2);
-        expect(screen.getByRole("status")).toHaveTextContent("Link capturado · aparece en Nuevos");
+        expect(screen.getByRole("status", { name: "" })).toHaveTextContent(
+          "Link capturado · aparece en Nuevos",
+        );
       });
 
       it.each([

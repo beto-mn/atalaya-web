@@ -25,6 +25,7 @@ describe("theme tokens", () => {
     expect(value("surface")).toBe("#1B1B1E");
     expect(value("text")).toBe("#EDEDEF");
     expect(value("signal")).toBe("#00F0FF");
+    expect(value("signal-transparent")).toBe("#00F0FF00");
     expect(value("action")).toBe("#BC6CFF");
     expect(value("nav-active-icon")).toBe("#BC6CFF");
     expect(value("glass-fill")).toBe("#FFFFFF00");
@@ -38,6 +39,7 @@ describe("theme tokens", () => {
     expect(value("surface")).toBe("#FFFFFF");
     expect(value("text")).toBe("#18181B");
     expect(value("signal")).toBe("#007A82");
+    expect(value("signal-transparent")).toBe("#007A8200");
     expect(value("nav-active-icon")).toBe("#9D4EDD");
     expect(value("glass-fill")).toBe("#FFFFFF1F");
     expect(value("ambient-signal")).toBe("#00C2CC1F");
