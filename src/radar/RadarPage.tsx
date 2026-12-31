@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import { ApiError } from "../api/errors";
 import type { RadarSource } from "../api/radar";
-import { MobileHeader } from "../shell/MobileHeader";
+import { PageHeader } from "../shell/PageHeader";
 import { useNarrowViewport } from "../shell/useNarrowViewport";
 import { CaptureModal } from "./capture/CaptureModal";
 import { systemClock, type Clock } from "./clock";
@@ -174,14 +174,7 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
 
   return (
     <div className="flex flex-col gap-6 max-md:gap-3">
-      {narrow ? (
-        <MobileHeader eyebrow={eyebrow} title={TITLE} />
-      ) : (
-        <header className="flex flex-col gap-1.5">
-          <p className="font-sans text-xs font-semibold tracking-[1.4px] text-signal">{eyebrow}</p>
-          <h1 className="font-display text-2xl text-text">{TITLE}</h1>
-        </header>
-      )}
+      <PageHeader eyebrow={eyebrow} title={TITLE} />
       <SectionBar
         active={section}
         counts={counts}

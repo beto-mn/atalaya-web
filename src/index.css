@@ -30,6 +30,7 @@
   --color-action-glow: var(--action-glow);
   --color-signal: var(--signal);
   --color-signal-glow: var(--signal-glow);
+  --color-signal-transparent: var(--signal-transparent);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
