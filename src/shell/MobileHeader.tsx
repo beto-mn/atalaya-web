@@ -19,7 +19,7 @@ export function MobileHeader({ eyebrow, title, actions }: MobileHeaderProps) {
         />
         <span className="font-display text-md tracking-[2px] text-text">ATALAYA</span>
         <span className="flex-1" />
-        <div data-part="actions" className="flex items-center gap-2">
+        <div data-part="actions" className="flex shrink-0 items-center gap-2">
           {actions}
         </div>
       </div>

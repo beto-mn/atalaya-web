@@ -350,6 +350,30 @@ describe("App", () => {
       expect(screen.getByRole("heading", { level: 1, name: "Inicio" })).toHaveClass("text-xl");
     });
 
+    it.each([
+      ["Inicio", "/"],
+      ["the radar", RADAR_URL],
+    ])("has one API status and one theme toggle in the mobile header of %s", async (_name, url) => {
+      renderApp(url, 390);
+
+      const header = await screen.findByRole("banner");
+      const slot = header.querySelector('[data-part="actions"]');
+      expect(await within(header).findByRole("status")).toBeInTheDocument();
+      expect(screen.getAllByRole("status", { name: "Estado de la API" })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Tema oscuro" })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: "Tema claro" })).toHaveLength(1);
+      expect(slot).toContainElement(screen.getByRole("status", { name: "Estado de la API" }));
+      expect(slot).toContainElement(screen.getByRole("button", { name: "Tema oscuro" }));
+    });
+
+    it("keeps one API status and one theme toggle in the desktop header, beside the title", async () => {
+      renderApp("/", 1440);
+
+      expect(await screen.findByRole("status", { name: "Estado de la API" })).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Tema oscuro" })).toHaveLength(1);
+      expect(document.querySelector('[data-part="actions"]')).toBeNull();
+    });
+
     it("has the content at the full width and room under it for the tab bar and the safe area", () => {
       renderApp("/", 390);
 

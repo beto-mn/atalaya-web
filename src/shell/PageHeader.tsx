@@ -10,11 +10,23 @@ interface PageHeaderProps {
 }
 
 // The header of every module view: the title block takes the free width and the API status and
-// the theme toggle sit at the right. Below 768 px it is the mobile header instead.
+// the theme toggle sit at the right. Below 768 px it is the mobile header instead, with the same
+// two controls in its place at the right (the toggle with a larger touch area).
 export function PageHeader({ eyebrow, title }: PageHeaderProps) {
   const narrow = useNarrowViewport();
   if (narrow) {
-    return <MobileHeader eyebrow={eyebrow} title={title} />;
+    return (
+      <MobileHeader
+        eyebrow={eyebrow}
+        title={title}
+        actions={
+          <>
+            <ApiStatus />
+            <ThemeToggle touchArea />
+          </>
+        }
+      />
+    );
   }
   return (
     <header className="flex items-center gap-4">

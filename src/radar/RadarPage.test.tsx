@@ -745,7 +745,7 @@ describe("RadarPage", () => {
       renderPage();
     }
 
-    it("has the mobile header: the brand, the eyebrow, the title and an empty place at the right", async () => {
+    it("has the mobile header: the brand, the eyebrow, the title and the controls at the right", async () => {
       renderMobile();
 
       expect(await screen.findByText("RADAR · 138 NUEVOS")).toBeInTheDocument();
@@ -755,9 +755,9 @@ describe("RadarPage", () => {
         "font-display",
         "text-xl",
       );
-      expect(
-        screen.getByRole("banner").querySelector('[data-part="actions"]'),
-      ).toBeEmptyDOMElement();
+      const slot = screen.getByRole("banner").querySelector('[data-part="actions"]');
+      expect(slot).toContainElement(screen.getByRole("status", { name: "Estado de la API" }));
+      expect(slot).toContainElement(screen.getByRole("button", { name: "Tema oscuro" }));
     });
 
     it("keeps the header of the desktop above 768 px, with no brand", async () => {
@@ -962,7 +962,7 @@ describe("RadarPage", () => {
       renderPage();
       const user = userEvent.setup();
       await screen.findByRole("tab", { name: "Ideas · 12" });
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("Link capturado · aparece en Nuevos")).not.toBeInTheDocument();
 
       // A manual capture ends in a toast; the + of the bar starts it.
       await user.click(screen.getByRole("button", { name: "Capturar link" }));
@@ -973,8 +973,10 @@ describe("RadarPage", () => {
         within(screen.getByRole("dialog")).getByRole("button", { name: "Capturar link" }),
       );
 
-      const toast = await screen.findByRole("status");
-      expect(toast.parentElement).toHaveClass(
+      const toast = (await screen.findByText("Link capturado · aparece en Nuevos")).closest(
+        '[role="status"]',
+      );
+      expect(toast?.parentElement).toHaveClass(
         "max-md:fixed",
         "max-md:bottom-[calc(118px+env(safe-area-inset-bottom))]",
         "max-md:z-70",
