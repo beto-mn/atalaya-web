@@ -1,7 +1,8 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 
-// The form is a sheet below 768 px and a dialog from there up.
-const NARROW_QUERY = "(max-width: 767px)";
+// The mobile shell is below 768 px (48 rem): the tab bar, the mobile header, the compact bar and
+// the bottom sheets. It is the same limit as Tailwind's `max-md`, which does the styling.
+const NARROW_QUERY = "(width < 48rem)";
 
 export type ViewportQuery = (
   query: string,

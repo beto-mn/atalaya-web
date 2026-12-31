@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
 
 import { ApiError } from "../api/errors";
+import type { RadarSource } from "../api/radar";
 import { PageHeader } from "../shell/PageHeader";
+import { useNarrowViewport } from "../shell/useNarrowViewport";
 import { CaptureModal } from "./capture/CaptureModal";
 import { systemClock, type Clock } from "./clock";
-import { accountsOf } from "./sourceStatus";
+import { accountsOf, sourcesCount, summarizeSources } from "./sourceStatus";
 import { ItemsView } from "./ItemsView";
 import {
   clearFilters,
@@ -19,7 +21,7 @@ import { SectionBar } from "./SectionBar";
 import { SourceStrip } from "./SourceStrip";
 import { SourcesView } from "./SourcesView";
 import { Toast, type ToastData } from "./Toast";
-import { useRadarCounts, type RadarCounts } from "./useRadarCounts";
+import { useRadarCounts, type Count, type RadarCounts } from "./useRadarCounts";
 import { useRadarFilters } from "./useRadarFilters";
 import { useRadarItems } from "./useRadarItems";
 import { useRadarSources } from "./useRadarSources";
@@ -32,7 +34,10 @@ const CAPTURED_TOAST: ToastData = {
 const NOT_FOUND_TOAST: ToastData = { tone: "error", message: "No se encontró el elemento" };
 const REVEAL_FAILED_TOAST: ToastData = { tone: "error", message: "No se pudo abrir el elemento." };
 
+const TITLE = "Radar de contenido";
 const EYEBROW = "RADAR DE CONTENIDO";
+// Below 768 px the eyebrow is shorter: the title right under it already names the page.
+const MOBILE_EYEBROW = "RADAR";
 const SECTION_NOUNS: Record<ListSection, string> = {
   new: "NUEVOS",
   ideas: "IDEAS",
@@ -61,10 +66,51 @@ function eyebrowText(
   return count === "pending" ? `${EYEBROW} · CARGANDO` : EYEBROW;
 }
 
+function sourcesCountOf({
+  data,
+  isError,
+}: {
+  data?: readonly RadarSource[];
+  isError: boolean;
+}): Count {
+  if (data !== undefined) {
+    return summarizeSources(data).total;
+  }
+  return isError ? "failed" : "pending";
+}
+
+interface MobileEyebrowState {
+  filters: RadarFilters;
+  counts: RadarCounts;
+  unfilteredTotal: number | undefined;
+  // The number of sources, or why it is not known.
+  sources: Count;
+}
+
+// The eyebrow below 768 px: "RADAR · 138 NUEVOS", "RADAR · 22 FUENTES", "RADAR · 0 DE 142" when the
+// filters leave nothing of a section that has items, "RADAR · 0 ELEMENTOS" when nothing was
+// captured and no filter is on, "RADAR · CARGANDO" and, when a count failed, "RADAR".
+function mobileEyebrowText({ filters, counts, unfilteredTotal, sources }: MobileEyebrowState) {
+  const count = filters.section === "sources" ? sources : counts[filters.section];
+  if (typeof count !== "number") {
+    return count === "pending" ? `${MOBILE_EYEBROW} · CARGANDO` : MOBILE_EYEBROW;
+  }
+  if (filters.section === "sources") {
+    return `${MOBILE_EYEBROW} · ${sourcesCount(count).toUpperCase()}`;
+  }
+  if (unfilteredTotal !== undefined) {
+    return `${MOBILE_EYEBROW} · ${String(count)} DE ${String(unfilteredTotal)}`;
+  }
+  const nothingCaptured =
+    !hasActiveFilters(filters) && Object.values(counts).every((total) => total === 0);
+  return `${MOBILE_EYEBROW} · ${String(count)} ${nothingCaptured ? "ELEMENTOS" : SECTION_NOUNS[filters.section]}`;
+}
+
 // The first screen of Atalaya: the radar of content, with its sections, filters and list.
 // The clock is the one the requests and the dates of the rows read.
 export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
   const [filters, setFilters] = useRadarFilters();
+  const narrow = useNarrowViewport();
   const [capturing, setCapturing] = useState(false);
   // The item "Ver elemento" asks to show, until the filters change.
   const [revealId, setRevealId] = useState<string | null>(null);
@@ -116,12 +162,19 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
     setRevealId(id);
   }
 
+  const unfilteredTotal = emptyByFilters ? unfiltered.data?.total : undefined;
+  const eyebrow = narrow
+    ? mobileEyebrowText({
+        filters,
+        counts,
+        unfilteredTotal,
+        sources: sourcesCountOf(sources),
+      })
+    : eyebrowText(filters, counts, unfilteredTotal);
+
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        eyebrow={eyebrowText(filters, counts, emptyByFilters ? unfiltered.data?.total : undefined)}
-        title="Radar de contenido"
-      />
+    <div className="flex flex-col gap-6 max-md:gap-3">
+      <PageHeader eyebrow={eyebrow} title={TITLE} />
       <SectionBar
         active={section}
         counts={counts}

@@ -98,7 +98,7 @@ export function HomePage({ clock = systemClock, onOpenRadar }: HomePageProps) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 max-md:gap-4">
       <PageHeader eyebrow={`ATALAYA · ${formatEyebrowDay(now)}`} title="Inicio" />
       {body()}
     </div>

@@ -271,4 +271,83 @@ describe("GlassBar", () => {
       expect(document.querySelector('[data-part="divider"]')).not.toBeInTheDocument();
     });
   });
+
+  describe("the compact bar", () => {
+    function renderCompact(glass: boolean) {
+      render(
+        <GlassBar
+          label="Secciones"
+          glass={glass}
+          compact
+          action={
+            <button type="button" aria-label="Capturar">
+              +
+            </button>
+          }
+        >
+          <BarItem
+            icon={Inbox}
+            label="Nuevos · 138"
+            active
+            compact
+            caption="Nuevos"
+            onSelect={() => undefined}
+          />
+          <BarItem
+            icon={Lightbulb}
+            label="Ideas · 12"
+            active={false}
+            compact
+            caption="12"
+            onSelect={() => undefined}
+          />
+        </GlassBar>,
+      );
+      return surfaceOf(screen.getByRole("tablist", { name: "Secciones" }));
+    }
+
+    it("takes the whole width, with the design's padding of 5 and the same 52 px height", () => {
+      const surface = renderCompact(false);
+
+      expect(surface).toHaveClass("w-full", "h-13", "p-[5px]", "gap-0.5", "rounded-full");
+      expect(surface).toHaveClass("backdrop-blur-[6px]");
+    });
+
+    it("draws the glass with a frost of 6 when it is WebGL", () => {
+      const surface = renderCompact(true);
+
+      expect(surface).toHaveAttribute("data-blur", "6");
+    });
+
+    it("puts the action right after the tabs, with no divider", () => {
+      const surface = renderCompact(false);
+
+      expect(surface.querySelector('[data-part="divider"]')).toBeNull();
+      expect(screen.getByRole("button", { name: "Capturar" }).parentElement).toBe(surface);
+      expect(screen.getByRole("tablist")).toHaveClass("flex-1");
+    });
+
+    it("names every tab with its count, shows the active one by its name alone and the others as an icon with their count", () => {
+      renderCompact(false);
+
+      const active = screen.getByRole("tab", { name: "Nuevos · 138" });
+      expect(active).toHaveTextContent(/^Nuevos$/);
+      expect(active).toHaveClass("h-[42px]", "font-semibold", "fade-outline");
+      const other = screen.getByRole("tab", { name: "Ideas · 12" });
+      expect(other).toHaveTextContent("12");
+      expect(other).not.toHaveTextContent("Ideas");
+      expect(other).toHaveClass("h-[42px]", "flex-1", "flex-col", "text-text-muted");
+      expect(other.querySelector("svg")).toHaveClass("lucide-lightbulb");
+    });
+
+    it("keeps the arrows between the tabs", async () => {
+      renderCompact(false);
+      const user = userEvent.setup();
+      await user.tab();
+
+      await user.keyboard("{ArrowRight}");
+
+      expect(screen.getByRole("tab", { name: "Ideas · 12" })).toHaveFocus();
+    });
+  });
 });

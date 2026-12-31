@@ -10,14 +10,20 @@ interface GlassBarProps {
   children: ReactNode;
   // A button of the bar that is not one of its tabs: it goes after them, apart by a divider.
   action?: ReactNode;
+  // The bar of a narrow screen: the whole width, the tabs share it and the action sits right
+  // after them, with no divider.
+  compact?: boolean;
   // Forces the WebGL glass (`true`) or the CSS look (`false`). By default it follows the
   // browser: WebGL2 present and no request for reduced motion.
   glass?: boolean;
 }
 
 const SURFACE = "flex h-13 items-center gap-1 rounded-full px-2";
-// The CSS look, permanent without WebGL2: the fill and a 3 px frost on the host itself.
+const COMPACT_SURFACE = "flex h-13 w-full items-center gap-0.5 rounded-full p-[5px]";
+// The CSS look, permanent without WebGL2: the fill and a 3 px frost (6 px in the compact bar) on
+// the host itself.
 const CSS_GLASS = "relative isolate bg-glass-fill backdrop-blur-[3px]";
+const COMPACT_CSS_GLASS = "relative isolate bg-glass-fill backdrop-blur-[6px]";
 // The WebGL glass takes the host's fill, border, shadow and backdrop-filter away once it draws
 // (`GLASS_CSS`, `!important`), so the design's edge and shadow are children (see `GlassEdge`),
 // and the host has no border of its own: the card's fallback look would draw a white one.
@@ -32,6 +38,7 @@ const WEBGL_GLASS = "border-0!";
 // its defaults stay; they are checked by eye.
 const GLASS_TINT = 0.12;
 const GLASS_BLUR = 3;
+const COMPACT_GLASS_BLUR = 6;
 const GLASS_OPTICS: GlassOptics = {
   borderAlpha: 0,
   outlineAlpha: 0,
@@ -83,7 +90,7 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
   tabs[move(current, tabs.length - 1)]?.focus();
 }
 
-export function GlassBar({ label, children, action, glass }: GlassBarProps) {
+export function GlassBar({ label, children, action, compact = false, glass }: GlassBarProps) {
   const [detected] = useState(() => glass === undefined && shouldUseWebGlass());
   // The tab list is its own element, so the action is not one of the tabs.
   const content = (
@@ -93,16 +100,23 @@ export function GlassBar({ label, children, action, glass }: GlassBarProps) {
         role="tablist"
         aria-label={label}
         onKeyDown={moveFocus}
-        className="flex items-center gap-1"
+        className={compact ? "flex min-w-0 flex-1 items-center gap-0.5" : "flex items-center gap-1"}
       >
         {children}
       </div>
-      {action !== undefined && (
-        <>
-          <span aria-hidden="true" data-part="divider" className="mx-1 h-6 w-px bg-border-strong" />
-          {action}
-        </>
-      )}
+      {action !== undefined &&
+        (compact ? (
+          action
+        ) : (
+          <>
+            <span
+              aria-hidden="true"
+              data-part="divider"
+              className="mx-1 h-6 w-px bg-border-strong"
+            />
+            {action}
+          </>
+        ))}
     </>
   );
 
@@ -111,13 +125,19 @@ export function GlassBar({ label, children, action, glass }: GlassBarProps) {
       <GlassCard
         material="clear"
         tint={GLASS_TINT}
-        blur={GLASS_BLUR}
+        blur={compact ? COMPACT_GLASS_BLUR : GLASS_BLUR}
         optics={GLASS_OPTICS}
-        className={`${SURFACE} ${WEBGL_GLASS}`}
+        className={`${compact ? COMPACT_SURFACE : SURFACE} ${WEBGL_GLASS}`}
       >
         {content}
       </GlassCard>
     );
   }
-  return <div className={`${SURFACE} ${CSS_GLASS}`}>{content}</div>;
+  return (
+    <div
+      className={`${compact ? COMPACT_SURFACE : SURFACE} ${compact ? COMPACT_CSS_GLASS : CSS_GLASS}`}
+    >
+      {content}
+    </div>
+  );
 }

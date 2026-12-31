@@ -188,4 +188,32 @@ describe("ThemeToggle", () => {
       expect(root.dataset.mode).toBe("light");
     });
   });
+
+  describe("the touch area", () => {
+    it("is the button itself by default: no invisible area around it", () => {
+      render(<ThemeToggle />);
+
+      for (const button of [dark(), light()]) {
+        expect(button.className).not.toContain("before:");
+        expect(button).not.toHaveClass("relative");
+        expect(button).toHaveClass("p-1.5");
+      }
+    });
+
+    it("grows to 44 px tall with `touchArea`, with an invisible area that keeps the buttons as they look", () => {
+      render(<ThemeToggle touchArea />);
+
+      for (const button of [dark(), light()]) {
+        // 26 px of button and 9 px above and below it. The width stays: the buttons touch.
+        expect(button).toHaveClass(
+          "relative",
+          "before:absolute",
+          "before:-inset-y-[9px]",
+          "before:inset-x-0",
+        );
+        expect(button).toHaveClass("p-1.5");
+        expect(button).not.toHaveClass("before:-inset-x-[9px]");
+      }
+    });
+  });
 });
