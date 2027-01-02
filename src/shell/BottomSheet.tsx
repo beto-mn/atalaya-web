@@ -2,7 +2,7 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 
 import { useModalBehavior } from "./useModalBehavior";
 
-type SheetVariant = "glass" | "solid";
+type SheetVariant = "glass" | "solid" | "cover";
 
 interface BottomSheetProps {
   // The id of the title inside `children`, which names the dialog.
@@ -13,7 +13,8 @@ interface BottomSheetProps {
   onScrimClick?: () => void;
   // `glass`: translucent, 28 px corners, over the whole screen with a scrim that covers the tab
   // bar (the capture form). `solid`: opaque, 20 px corners, resting on the tab bar, whose
-  // scrim stays under the bar (the "Más" sheet).
+  // scrim stays under the bar (the "Más" sheet). `cover`: opaque, 28 px corners, over the whole
+  // screen with a scrim that covers the tab bar (the sheets of the filters, the note and the help).
   variant?: SheetVariant;
   children: ReactNode;
 }
@@ -29,6 +30,12 @@ const LOOKS: Record<SheetVariant, { panel: string; grabberRow: string; grabber: 
   glass: {
     panel:
       "relative max-h-[calc(100dvh-3rem)] rounded-t-[28px] bg-surface-glass pb-[env(safe-area-inset-bottom)] backdrop-blur-[24px]",
+    grabberRow: "pt-2.5 pb-1",
+    grabber: "w-9",
+  },
+  cover: {
+    panel:
+      "relative max-h-[calc(100dvh-3rem)] rounded-t-[28px] border border-b-0 border-border bg-surface pb-[env(safe-area-inset-bottom)]",
     grabberRow: "pt-2.5 pb-1",
     grabber: "w-9",
   },
@@ -59,7 +66,8 @@ export function BottomSheet({
     }
   }, []);
   const look = LOOKS[variant];
-  // The glass scrim holds the sheet, so a tap inside it reaches the scrim too.
+  // The scrim of a sheet over the whole screen holds the sheet, so a tap inside it reaches the
+  // scrim too.
   const tapScrim = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) {
       onScrimClick?.();
@@ -102,7 +110,7 @@ export function BottomSheet({
     </div>
   );
 
-  if (variant === "glass") {
+  if (variant !== "solid") {
     return (
       <div
         data-part="scrim"
