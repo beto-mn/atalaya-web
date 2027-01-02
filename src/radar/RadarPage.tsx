@@ -207,6 +207,13 @@ export function RadarPage({ clock = systemClock }: { clock?: Clock }) {
             accounts={sources.data === undefined ? [] : accountsOf(sources.data)}
             clock={clock}
             highlightedId={revealId}
+            onSeeSources={() => {
+              changeFilters(withSection(filters, "sources"));
+            }}
+            onCapture={() => {
+              setNotice(null);
+              setCapturing(true);
+            }}
           />
         </>
       )}

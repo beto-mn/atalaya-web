@@ -1,5 +1,5 @@
 import type { RadarSource } from "../api/radar";
-import { formatAgo } from "./format";
+import { formatAgo, NO_VALUE, sourceLine } from "./format";
 
 // `GET /api/radar/sources` always lists the fixed `manual` source, which no job captures and
 // which is always "never". The view counts and shows only the sources that are captured.
@@ -39,6 +39,21 @@ export function accountsOf(sources: readonly RadarSource[]): string[] {
     source.account === null ? [] : [source.account],
   );
   return [...new Set(accounts)];
+}
+
+export type SourceKind = Exclude<RadarSource["kind"], "manual">;
+
+// The groups of the list of sources, in the order of the design. There is no group for manual
+// captures.
+export const SOURCE_GROUPS: readonly { kind: SourceKind; label: string }[] = [
+  { kind: "youtube", label: "YouTube" },
+  { kind: "rss", label: "RSS" },
+  { kind: "trends", label: "Tendencias" },
+];
+
+// "YouTube · EE. UU.": the platform and market of a source; a source with no platform has none.
+export function sourcePlatformLine(source: RadarSource): string {
+  return source.platform === null ? NO_VALUE : sourceLine(source.platform, source.market);
 }
 
 // "1 fuente", "22 fuentes".

@@ -1,34 +1,33 @@
+import { CloudOff, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import type { RadarSource } from "../api/radar";
 import { ApiError } from "../api/errors";
 import { EmptyState } from "./EmptyState";
+import { FilterChip } from "./FilterChip";
 import { FilterSelect, type SelectOption } from "./FilterSelect";
-import { NO_VALUE, formatMoment, sourceLine } from "./format";
+import { NO_VALUE, formatMoment } from "./format";
 import { SkeletonList } from "./SkeletonList";
 import {
   capturedSources,
+  SOURCE_GROUPS,
   SOURCES_CONFIG_TITLE,
+  sourcePlatformLine,
   sourcesCount,
   summarizeSources,
 } from "./sourceStatus";
 import type { Clock } from "./clock";
+import { useNarrowViewport } from "../shell/useNarrowViewport";
+import { MobileSources } from "./MobileSources";
 import { useRadarSources } from "./useRadarSources";
 
-type Kind = Exclude<RadarSource["kind"], "manual">;
 type Status = RadarSource["last_status"];
 
-// The groups of the table, in the order of the design. There is no group for manual captures.
-const GROUPS: readonly { kind: Kind; label: string }[] = [
-  { kind: "youtube", label: "YouTube" },
-  { kind: "rss", label: "RSS" },
-  { kind: "trends", label: "Tendencias" },
-];
 const GROUP_PREVIEW = 5;
 
 const KIND_OPTIONS: SelectOption[] = [
   { value: "", label: "Todos" },
-  ...GROUPS.map(({ kind, label }) => ({ value: kind, label })),
+  ...SOURCE_GROUPS.map(({ kind, label }) => ({ value: kind, label })),
 ];
 const STATUS_NAMES: Record<Status, string> = { ok: "Ok", error: "Con error", never: "Sin corrida" };
 const STATUS_OPTIONS: SelectOption[] = [
@@ -51,10 +50,6 @@ const CONFIG_ERROR_CODES = ["sources_missing", "sources_invalid"];
 
 function errorCodeOf(error: Error | null): string | null {
   return error instanceof ApiError ? error.errorCode : null;
-}
-
-function lineText(source: RadarSource): string {
-  return source.platform === null ? NO_VALUE : sourceLine(source.platform, source.market);
 }
 
 function runText(source: RadarSource, now: Date): string {
@@ -83,7 +78,7 @@ function ErrorCard({ source, now }: { source: RadarSource; now: Date }) {
         <StatusBadge status="error" />
       </div>
       <p className="font-sans text-sm text-text-muted">
-        {[source.account, lineText(source)].filter((part) => part !== null).join(" · ")}
+        {[source.account, sourcePlatformLine(source)].filter((part) => part !== null).join(" · ")}
       </p>
       <p className="font-mono text-xs text-text-muted">
         {[
@@ -144,7 +139,7 @@ function Group({ label, sources, now }: { label: string; sources: RadarSource[];
           {shown.map((source) => (
             <tr key={source.id} className="border-t border-border font-sans text-sm text-text">
               <td className="py-2.5">{source.name}</td>
-              <td className="py-2.5 text-text-muted">{lineText(source)}</td>
+              <td className="py-2.5 text-text-muted">{sourcePlatformLine(source)}</td>
               <td className="py-2.5 font-mono text-xs text-text-muted">{runText(source, now)}</td>
               <td className="py-2.5">
                 <StatusBadge status={source.last_status} />
@@ -169,12 +164,13 @@ function Group({ label, sources, now }: { label: string; sources: RadarSource[];
 }
 
 export function SourcesView({ clock }: { clock: Clock }) {
+  const narrow = useNarrowViewport();
   const sources = useRadarSources();
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
 
   if (sources.isPending) {
-    return <SkeletonList rows={3} />;
+    return <SkeletonList shape={narrow ? "card" : "row"} rows={3} />;
   }
   if (sources.isError) {
     const code = errorCodeOf(sources.error);
@@ -183,6 +179,7 @@ export function SourcesView({ clock }: { clock: Clock }) {
       <EmptyState
         tone="danger"
         title={isConfig ? SOURCES_CONFIG_TITLE : "No se pudieron cargar las fuentes"}
+        icon={isConfig ? TriangleAlert : CloudOff}
         action={{
           label: "Reintentar",
           onClick: () => {
@@ -195,7 +192,19 @@ export function SourcesView({ clock }: { clock: Clock }) {
             ? "El archivo de fuentes falta o no es válido. El radar no puede capturar hasta que se corrija."
             : "La API no respondió. Revisa que el servicio esté arriba y vuelve a intentar."}
         </p>
-        {code !== null && <code className="mt-2 block font-mono text-sm text-text">{code}</code>}
+        {code !== null &&
+          (narrow ? (
+            <>
+              <code className="mt-2 block font-mono text-xs text-danger">{code}</code>
+              {code === "sources_missing" && (
+                <span className="text-xs text-text-subtle">
+                  o sources_invalid si el archivo tiene errores
+                </span>
+              )}
+            </>
+          ) : (
+            <code className="mt-2 block font-mono text-sm text-text">{code}</code>
+          ))}
       </EmptyState>
     );
   }
@@ -206,6 +215,17 @@ export function SourcesView({ clock }: { clock: Clock }) {
     (source) =>
       (kind === "" || source.kind === kind) && (status === "" || source.last_status === status),
   );
+  if (narrow) {
+    return (
+      <MobileSources
+        sources={captured}
+        visible={visible}
+        status={status}
+        onStatusChange={setStatus}
+        now={now}
+      />
+    );
+  }
   const failing = captured.filter((source) => source.last_status === "error");
   return (
     <div className="flex flex-col gap-6">
@@ -213,20 +233,14 @@ export function SourcesView({ clock }: { clock: Clock }) {
       <div className="flex flex-wrap items-center gap-2">
         <FilterSelect name="Tipo" value={kind} options={KIND_OPTIONS} onChange={setKind} />
         <FilterSelect name="Estado" value={status} options={STATUS_OPTIONS} onChange={setStatus} />
-        <button
-          type="button"
-          aria-pressed={status === "error"}
+        <FilterChip
+          active={status === "error"}
           onClick={() => {
             setStatus(status === "error" ? "" : "error");
           }}
-          className={`flex h-7 items-center rounded-full px-3 font-sans text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-signal ${
-            status === "error"
-              ? "fade-outline text-text shadow-ambient-signal [--fade-outline-color:var(--signal)]"
-              : "border border-border bg-surface-hover text-text-muted"
-          }`}
         >
           Con error · {failing.length}
-        </button>
+        </FilterChip>
         <span className="flex-1" />
         <span className="font-sans text-sm text-text-muted">{sourcesCount(visible.length)}</span>
       </div>
@@ -235,7 +249,7 @@ export function SourcesView({ clock }: { clock: Clock }) {
         .map((source) => (
           <ErrorCard key={source.id} source={source} now={now} />
         ))}
-      {GROUPS.map(({ kind: groupKind, label }) => {
+      {SOURCE_GROUPS.map(({ kind: groupKind, label }) => {
         const group = visible.filter((source) => source.kind === groupKind);
         return group.length === 0 ? null : (
           <Group key={groupKind} label={label} sources={group} now={now} />
