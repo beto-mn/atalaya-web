@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event";
 import type { HTMLAttributes } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { stubViewport } from "../shell/testViewport";
 import { ScoreHelp } from "./ScoreHelp";
+import { element } from "../testElement";
 
 // The WebGL glass needs a GPU that jsdom does not have. As in the glass bar's tests, only that
 // third-party boundary is replaced, by a box that shows the props it gets.
@@ -151,5 +153,82 @@ describe("ScoreHelp", () => {
     expect(popover()).toHaveAttribute("data-blur", "8");
     expect(popover()).toHaveClass("absolute", "w-80", "rounded-xl", "p-4");
     expect(popover()).toHaveClass("top-full", "mt-4", "left-1/2", "-translate-x-1/2");
+  });
+
+  describe("below 768 px", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function renderNarrow() {
+      stubViewport({ width: 390 });
+      return renderHelp();
+    }
+
+    const sheet = () => screen.getByRole("dialog", { name: TITLE });
+
+    it("opens a sheet instead of the popover, with the texts of the popover", async () => {
+      const user = renderNarrow();
+
+      await user.click(button());
+
+      expect(screen.queryByRole("region", { name: TITLE })).not.toBeInTheDocument();
+      expect(sheet()).toHaveAttribute("aria-modal", "true");
+      expect(button()).toHaveAttribute("aria-expanded", "true");
+      const help = within(sheet());
+      expect(help.getByRole("heading", { name: TITLE })).toBeInTheDocument();
+      expect(help.getByText(/^El puntaje \(0–100\) ordena por relevancia/)).toBeInTheDocument();
+      expect(
+        help.getByText("Sin datos de desempeño: solo cuentan la relevancia y la frescura."),
+      ).toBeInTheDocument();
+      expect(
+        help.getByText("Los pesos se ajustan más adelante con tus métricas."),
+      ).toBeInTheDocument();
+    });
+
+    it("is the cover sheet of 28 px corners over the whole screen, with a grabber", async () => {
+      const user = renderNarrow();
+
+      await user.click(button());
+
+      expect(sheet()).toHaveClass("rounded-t-[28px]", "bg-surface");
+      expect(sheet().parentElement).toHaveClass("fixed", "inset-0", "z-50", "bg-scrim");
+      expect(sheet().querySelector('[data-part="handle"]')).not.toBeNull();
+    });
+
+    it("closes with Entendido and gives the focus back to the button", async () => {
+      const user = renderNarrow();
+      await user.click(button());
+
+      await user.click(within(sheet()).getByRole("button", { name: "Entendido" }));
+
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(button()).toHaveAttribute("aria-expanded", "false");
+      expect(button()).toHaveFocus();
+    });
+
+    it("closes with Escape and with a tap on the scrim", async () => {
+      const user = renderNarrow();
+      await user.click(button());
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      await user.click(button());
+      await user.click(element(sheet().parentElement));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("stays open with a tap inside the sheet", async () => {
+      const user = renderNarrow();
+      await user.click(button());
+
+      await user.click(
+        within(sheet()).getByText(
+          "Sin datos de desempeño: solo cuentan la relevancia y la frescura.",
+        ),
+      );
+
+      expect(sheet()).toBeInTheDocument();
+    });
   });
 });

@@ -122,4 +122,62 @@ describe("ScoreRing", () => {
       expect(ring()).toHaveAccessibleName("Prioridad pendiente de juicio");
     });
   });
+
+  describe("the compact variant", () => {
+    it("is a pill with the ring at the left and the word at its right", () => {
+      render(<ScoreRing status="ok" score={72.4} variant="compact" />);
+
+      expect(ring()).toHaveAccessibleName("Prioridad 72");
+      expect(ring()).toHaveClass("rounded-full", "bg-surface-2", "border-action", "flex-none");
+      expect(ring()).toHaveClass("gap-1.5", "pl-[3px]", "pr-2.5", "py-[3px]");
+      expect(ring()).not.toHaveClass("flex-col");
+      expect(screen.getByText("72")).toHaveClass("font-mono", "text-xs", "font-semibold");
+      expect(screen.getByText("prioridad")).toHaveClass("text-xs", "text-text-subtle");
+      expect(screen.getByText("prioridad").previousElementSibling).toContainElement(
+        screen.getByText("72"),
+      );
+    });
+
+    it("draws a ring of 23 px of diameter and 3 px of thickness, in a box of 28 px", () => {
+      const { container } = render(<ScoreRing status="ok" score={50} variant="compact" />);
+
+      expect(arc(container)?.radii).toEqual([11.5, 8.5]);
+      expect(container.querySelector("[data-slot='chart']")).toHaveClass("size-7");
+    });
+
+    it("draws an arc of score / 100 of the turn, from the top and clockwise", () => {
+      const { container } = render(<ScoreRing status="ok" score={62.4} variant="compact" />);
+
+      const drawn = arc(container);
+      expect(drawn?.startsOnTop).toBe(true);
+      expect(drawn?.degrees).toBeCloseTo(0.624 * 360, 1);
+    });
+
+    it("says 'sin datos de desempeño' with the score of an item that has no performance data", () => {
+      render(<ScoreRing status="no_performance_data" score={38.2} variant="compact" />);
+
+      expect(ring()).toHaveAccessibleName("Prioridad 38, sin datos de desempeño");
+      expect(screen.getByText("sin datos de desempeño")).toBeInTheDocument();
+      expect(ring()).toHaveClass("border-action");
+    });
+
+    it("is the empty track with a dash and 'pendiente de juicio' while the item has no judgment", () => {
+      const { container } = render(
+        <ScoreRing status="pending_judgment" score={null} variant="compact" />,
+      );
+
+      expect(ring()).toHaveAccessibleName("Prioridad pendiente de juicio");
+      expect(screen.getByText("—")).toHaveClass("text-text-subtle");
+      expect(screen.getByText("pendiente de juicio")).toBeInTheDocument();
+      expect(ring()).toHaveClass("border-border");
+      expect(arc(container)).toBeNull();
+      expect(container.querySelector(".recharts-radial-bar-background-sector")).not.toBeNull();
+    });
+
+    it("leaves the regular ring as it was", () => {
+      render(<ScoreRing status="ok" score={30} />);
+
+      expect(ring()).toHaveClass("flex-col", "rounded-xl", "w-21");
+    });
+  });
 });
