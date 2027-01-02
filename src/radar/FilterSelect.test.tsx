@@ -65,6 +65,60 @@ describe("FilterSelect", () => {
     expect(activeLabel()).toBe("China");
   });
 
+  it("adds the class of the owner to the menu, and none by default", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <FilterSelect name="Mercado" value="" options={OPTIONS} onChange={vi.fn()} />,
+    );
+    await user.click(screen.getByRole("button", { name: /^Mercado/ }));
+    expect(screen.getByRole("listbox")).not.toHaveClass("max-h-64");
+    unmount();
+
+    render(
+      <FilterSelect
+        name="Mercado"
+        value=""
+        options={OPTIONS}
+        onChange={vi.fn()}
+        menuClassName="max-h-64 overflow-y-auto"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /^Mercado/ }));
+    expect(screen.getByRole("listbox")).toHaveClass("max-h-64", "overflow-y-auto");
+  });
+
+  it("scrolls a menu with a height of its own to keep the active option in view", async () => {
+    const { chip } = renderSelect();
+    const user = userEvent.setup();
+    chip.focus();
+    await user.keyboard("{ArrowDown}");
+    // jsdom has no layout: the list shows 100 px of 160, and each option is 40 px high.
+    const list = screen.getByRole("listbox");
+    let scrollTop = 0;
+    Object.defineProperty(list, "scrollHeight", { value: 160 });
+    Object.defineProperty(list, "clientHeight", { value: 100 });
+    Object.defineProperty(list, "scrollTop", {
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+    });
+    const rect = (top: number) => ({ top, bottom: top + 40 }) as DOMRect;
+    list.getBoundingClientRect = () => ({ top: 0, bottom: 100 }) as DOMRect;
+    screen.getAllByRole("option").forEach((option, index) => {
+      option.getBoundingClientRect = () => rect(index * 40 - scrollTop);
+    });
+
+    await user.keyboard("{ArrowDown}");
+    expect(scrollTop).toBe(0);
+    await user.keyboard("{ArrowDown}");
+    expect(scrollTop).toBe(20);
+    await user.keyboard("{ArrowDown}");
+    expect(scrollTop).toBe(60);
+    await user.keyboard("{Home}");
+    expect(scrollTop).toBe(0);
+  });
+
   it("picks an option with a click, closes and goes back to the chip", async () => {
     const { chip, onChange } = renderSelect();
     const user = userEvent.setup();
