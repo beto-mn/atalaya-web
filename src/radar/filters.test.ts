@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  activeFilters,
   clearFilters,
   defaultSortOf,
   hasActiveFilters,
@@ -285,6 +286,34 @@ describe("hasActiveFilters", () => {
     ["hits only", { hitsOnly: true }],
   ] as const)("is on with %s", (_name, change) => {
     expect(hasActiveFilters({ ...DEFAULTS, ...change })).toBe(true);
+  });
+});
+
+describe("activeFilters", () => {
+  it("lists none for the defaults, and does not count the default date", () => {
+    expect(activeFilters(DEFAULTS)).toEqual([]);
+    expect(activeFilters({ ...DEFAULTS, datePreset: "7d" })).toEqual([]);
+  });
+
+  it("lists the filters that are on, in the order of the filter sheet", () => {
+    const filters: RadarFilters = {
+      ...DEFAULTS,
+      hitsOnly: true,
+      account: "Example Channel",
+      datePreset: "all",
+      format: "short",
+      platform: "web",
+      market: "us",
+    };
+
+    expect(activeFilters(filters)).toEqual([
+      "market",
+      "platform",
+      "format",
+      "date",
+      "account",
+      "hitsOnly",
+    ]);
   });
 });
 

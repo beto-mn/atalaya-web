@@ -4,11 +4,12 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { BottomSheet } from "./BottomSheet";
+import { element } from "../testElement";
 
 interface Props {
   onClose?: (() => void) | null;
   onScrimClick?: () => void;
-  variant?: "glass" | "solid";
+  variant?: "glass" | "solid" | "cover";
   field?: boolean;
 }
 
@@ -78,6 +79,50 @@ describe("BottomSheet", () => {
       expect(part("handle")).toHaveClass("w-10");
       // The scrim is its own layer, under the tab bar (z 40), not around the sheet.
       expect(dialog().previousElementSibling).toHaveClass("fixed", "inset-0", "z-30", "bg-scrim");
+    });
+  });
+
+  describe("the cover variant", () => {
+    it("is opaque with 28 px corners and its own border, over the whole screen", () => {
+      render(<Sheet variant="cover" />);
+
+      expect(dialog()).toHaveClass(
+        "rounded-t-[28px]",
+        "bg-surface",
+        "border",
+        "border-b-0",
+        "border-border",
+        "relative",
+        "w-[390px]",
+        "max-w-full",
+      );
+      expect(dialog()).not.toHaveClass("bg-surface-glass");
+      expect(dialog()).not.toHaveClass("fixed");
+      expect(part("handle")).toHaveClass("h-1", "w-9", "bg-border-strong");
+      expect(part("edge")).toBeNull();
+      expect(part("shadow")).toBeNull();
+    });
+
+    it("has a scrim that holds the sheet and covers the tab bar", () => {
+      render(<Sheet variant="cover" />);
+
+      const scrim = dialog().parentElement;
+      expect(scrim).toHaveAttribute("data-part", "scrim");
+      expect(scrim).toHaveClass("fixed", "inset-0", "z-50", "bg-scrim", "items-end");
+    });
+
+    it("closes with a tap on the scrim and with Escape, but not with a tap inside", async () => {
+      const onClose = vi.fn();
+      const onScrimClick = vi.fn();
+      const user = userEvent.setup();
+      render(<Sheet variant="cover" onClose={onClose} onScrimClick={onScrimClick} />);
+
+      await user.click(screen.getByRole("button", { name: "First" }));
+      expect(onScrimClick).not.toHaveBeenCalled();
+      await user.click(element(dialog().parentElement));
+      expect(onScrimClick).toHaveBeenCalledOnce();
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledOnce();
     });
   });
 

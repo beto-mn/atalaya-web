@@ -228,16 +228,25 @@ export function clearFilters({ section, sort }: RadarFilters): RadarFilters {
   return { section, datePreset: DEFAULT_DATE_PRESET, hitsOnly: false, sort };
 }
 
-// Whether any filter is on. The default date is not one: the view opens with it.
+// The filters that are on, in the order of the filter sheet. The default date is not one: the
+// view opens with it.
+export type FilterName = "market" | "platform" | "format" | "date" | "account" | "hitsOnly";
+
+export function activeFilters(filters: RadarFilters): FilterName[] {
+  const on: Record<FilterName, boolean> = {
+    market: filters.market !== undefined,
+    platform: filters.platform !== undefined,
+    format: filters.format !== undefined,
+    date: filters.datePreset !== DEFAULT_DATE_PRESET,
+    account: filters.account !== undefined,
+    hitsOnly: filters.hitsOnly,
+  };
+  return (Object.keys(on) as FilterName[]).filter((name) => on[name]);
+}
+
+// Whether any filter is on.
 export function hasActiveFilters(filters: RadarFilters): boolean {
-  return (
-    filters.market !== undefined ||
-    filters.platform !== undefined ||
-    filters.account !== undefined ||
-    filters.format !== undefined ||
-    filters.datePreset !== DEFAULT_DATE_PRESET ||
-    filters.hitsOnly
-  );
+  return activeFilters(filters).length > 0;
 }
 
 // The list of a section under the filters of the view. `sort` can be left to the caller: the

@@ -2,6 +2,7 @@ import { useId } from "react";
 
 import { BottomSheet } from "./BottomSheet";
 import { MODULES, VERSION_LABEL } from "./modules";
+import { SheetExitButton } from "./SheetExitButton";
 
 const SOON_MODULES = MODULES.filter((module) => "soon" in module);
 
@@ -30,15 +31,7 @@ export function MoreSheet({ onClose }: { onClose: () => void }) {
           ))}
         </ul>
         <span className="pt-3 font-mono text-xs text-text-subtle">{VERSION_LABEL}</span>
-        {/* The tab bar stays usable with a pointer, but a screen reader on a touch screen cannot
-            reach it while the sheet is modal: this is its way out. */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="sr-only focus-visible:not-sr-only focus-visible:self-start focus-visible:rounded-full focus-visible:px-3 focus-visible:py-1.5 focus-visible:font-sans focus-visible:text-sm focus-visible:text-text focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none"
-        >
-          Cerrar
-        </button>
+        <SheetExitButton label="Cerrar" onClick={onClose} />
       </div>
     </BottomSheet>
   );

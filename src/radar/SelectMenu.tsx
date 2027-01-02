@@ -57,6 +57,23 @@ export function SelectMenu({
     listbox.current?.focus();
   }, []);
 
+  // A menu with a height of its own scrolls to keep the active option in view. The menus that fit
+  // do not scroll, and nothing outside the listbox moves.
+  useEffect(() => {
+    const list = listbox.current;
+    const option = list?.children[active];
+    if (list === null || option === undefined || list.scrollHeight <= list.clientHeight) {
+      return;
+    }
+    const listRect = list.getBoundingClientRect();
+    const optionRect = option.getBoundingClientRect();
+    if (optionRect.top < listRect.top) {
+      list.scrollTop -= listRect.top - optionRect.top;
+    } else if (optionRect.bottom > listRect.bottom) {
+      list.scrollTop += optionRect.bottom - listRect.bottom;
+    }
+  }, [active]);
+
   useEffect(() => {
     function closeOnOutsideClick(event: MouseEvent) {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) {
@@ -104,7 +121,7 @@ export function SelectMenu({
       tabIndex={-1}
       aria-activedescendant={`${id}-${String(active)}`}
       onKeyDown={onKeyDown}
-      className={`z-30 flex flex-col gap-0.5 rounded-lg border border-glass-edge bg-surface-glass p-1.5 shadow-[0_18px_36px_var(--glass-shadow),inset_0_1px_0_var(--highlight)] backdrop-blur-[24px] outline-none ${className}`}
+      className={`z-41 flex flex-col gap-0.5 rounded-lg border border-glass-edge bg-surface-glass p-1.5 shadow-[0_18px_36px_var(--glass-shadow),inset_0_1px_0_var(--highlight)] backdrop-blur-[24px] outline-none ${className}`}
     >
       {options.map((option, index) => (
         <li

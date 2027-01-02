@@ -680,14 +680,16 @@ describe("RadarPage", () => {
 
       await user.click(screen.getByRole("button", { name: "Cuenta Todas" }));
 
-      const options = within(screen.getByRole("listbox", { name: "Cuenta" })).getAllByRole(
-        "option",
-      );
+      const listbox = screen.getByRole("listbox", { name: "Cuenta" });
+      const options = within(listbox).getAllByRole("option");
       expect(options.map((option) => option.textContent)).toEqual([
         "Todas",
         "Example Channel",
         "Other Channel",
       ]);
+      // The menu of the desktop has no height of its own: only the sheet of filters gives it one.
+      expect(listbox).not.toHaveClass("max-h-64");
+      expect(listbox).not.toHaveClass("overflow-y-auto");
     });
 
     it("reads every filter from the URL, and puts them in the requests", async () => {
